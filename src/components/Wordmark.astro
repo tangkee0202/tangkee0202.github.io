@@ -1,0 +1,43 @@
+---
+interface Props {
+  compact?: boolean;
+}
+
+const { compact = false } = Astro.props;
+---
+
+<span class:list={["wordmark", { compact }]}><span class="initial">T</span>angKee</span>
+
+<style>
+  .wordmark {
+    position: relative;
+    display: inline-block;
+    padding-inline: 0.04em 0.12em;
+    color: var(--foreground);
+    font-family: var(--font-sriracha), cursive;
+    font-size: clamp(1.85rem, 4.5vw, 2.35rem);
+    font-weight: 400;
+    line-height: 1.18;
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+  }
+
+  .compact {
+    font-size: 1.75rem;
+  }
+
+  .initial {
+    color: var(--accent);
+  }
+
+  .wordmark::after {
+    position: absolute;
+    inset-inline: 32% 4%;
+    bottom: -0.07em;
+    height: 0.19em;
+    border-bottom: 0.055em solid var(--accent);
+    border-radius: 50%;
+    content: "";
+    transform: rotate(-5deg);
+  }
+</style>

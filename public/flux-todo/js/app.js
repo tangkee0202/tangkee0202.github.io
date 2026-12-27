@@ -1902,7 +1902,8 @@
     // ── Tab navigation ──────────────────────────────────────────────────────
     function switchTab(tab) {
       if (tab === 'help') tab = 'manage';
-      if (activeTab !== tab) haptic('light');
+      const changed = activeTab !== tab;
+      if (changed) haptic('light');
       if (quickActionsOpen) closeQuickActions();
       activeTab = tab;
       document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
@@ -1912,8 +1913,14 @@
       if (panel) panel.classList.add('active');
       if (btn) btn.classList.add('active');
       safeSetItem('activeTab', tab);
-      const appEl = document.querySelector('.app');
-      if (appEl) appEl.scrollTo({ top: 0, behavior: 'instant' });
+      if (fluxBridge) {
+        const frame = window.frameElement;
+        if (changed && frame.getBoundingClientRect().top < 0) {
+          frame.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }
+      } else {
+        document.querySelector('.app')?.scrollTo({ top: 0, behavior: 'instant' });
+      }
       if (tab === 'manage') checkExportReminder();
       if (tab === 'new') showTip();
     }
@@ -2393,7 +2400,7 @@
     }
     // Follow system when in auto mode
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
-      if (darkPref !== 'auto') return;
+      if (fluxBridge || darkPref !== 'auto') return;
       dark = e.matches; applyDark(); render();
     });
     function isStandaloneApp() {
@@ -2423,6 +2430,7 @@
       document.documentElement.classList.toggle('mobile-pwa-ui', mobileLike && standalone);
     }
     function updateNavbarColor() {
+      if (fluxBridge) return;
       const bg = THEME_BG[currentTheme] || THEME_BG.flux;
       const system = THEME_SYSTEM_BAR[currentTheme] || THEME_SYSTEM_BAR.flux;
       const bgColor = dark ? bg.dark : bg.light;
@@ -2431,12 +2439,26 @@
       document.getElementById('theme-color-meta').content = dark ? system.dark : system.light;
     }
     function applyDark() {
+      const root = document.documentElement;
+      if (fluxBridge) {
+        const blogRoot = window.parent.document.documentElement;
+        const palette = window.parent.getComputedStyle(blogRoot);
+        for (const token of ['background', 'foreground', 'accent', 'muted', 'border']) {
+          root.style.setProperty('--blog-' + token, palette.getPropertyValue('--' + token).trim());
+        }
+        dark = blogRoot.dataset.theme === 'dark';
+        root.classList.add('blog-embedded');
+      }
       document.body.classList.toggle('dark', dark);
-      document.documentElement.classList.toggle('dark', dark);
+      root.classList.toggle('dark', dark);
       document.getElementById('dark-icon').innerHTML = darkPref === 'auto' ? SVG.autoMode : (dark ? SVG.moon : SVG.sun);
       updateNavbarColor();
       applySettingsToggles();
     }
+    window.addEventListener('message', function(event) {
+      if (fluxBridge && event.source === window.parent && event.origin === location.origin &&
+          event.data?.type === 'blog-theme-changed') applyDark();
+    });
     function toggleLang() {
       haptic('light');
       const prevLang = lang;
@@ -2471,6 +2493,7 @@
 
     // ── Theme Picker ──────────────────────────────────────────────────────────
     function applyTheme(id) {
+      if (fluxBridge) return;
       currentTheme = id;
       const html = document.documentElement;
       Object.keys(THEMES).forEach(k => html.classList.remove('theme-' + k));
@@ -3605,6 +3628,7 @@
 
     // ── Pull to Refresh ────────────────────────────────────────────────────
     (function() {
+      if (fluxBridge) return;
       const indicator = document.getElementById('pull-indicator');
       const spinner = indicator.querySelector('.pull-spinner');
       const arrow = indicator.querySelector('.pull-arrow');
@@ -3786,6 +3810,7 @@
     }
     // Register as early as possible so browsers and PWA auditors detect the
     // service worker before the async app bootstrap finishes.
+    if (fluxBridge) applyDark();
     syncMobileUiMode();
     window.addEventListener('resize', syncMobileUiMode, { passive: true });
     window.addEventListener('orientationchange', syncMobileUiMode, { passive: true });

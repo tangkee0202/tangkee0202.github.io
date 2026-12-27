@@ -265,6 +265,63 @@ function createFluxBridge() {
   return { loadBoards, saveBoards, openFocus, changeTodoistCompletion };
 }
 
+function fitFluxFrame(frame: HTMLIFrameElement, signal: AbortSignal) {
+  const viewport = window.visualViewport;
+  const header = document.getElementById("main-header");
+  let contentSize: ResizeObserver | undefined;
+  let pending: number | undefined;
+
+  function updateViewport() {
+    pending = undefined;
+    const root = frame.contentDocument?.documentElement;
+    if (!root) return;
+    const bounds = frame.getBoundingClientRect();
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+    const top = Math.max(0, viewportTop - bounds.top, (header?.getBoundingClientRect().bottom ?? 0) - bounds.top);
+    const bottom = Math.max(0, bounds.bottom - viewportBottom);
+    root.style.setProperty("--embed-top", `${Math.round(top)}px`);
+    root.style.setProperty("--embed-bottom", `${Math.round(bottom)}px`);
+    root.style.setProperty("--embed-visible-height", `${Math.max(0, Math.floor(bounds.height - top - bottom))}px`);
+  }
+
+  function scheduleViewport() {
+    pending ??= requestAnimationFrame(updateViewport);
+  }
+
+  frame.addEventListener("load", () => {
+    contentSize?.disconnect();
+    const app = frame.contentDocument?.querySelector<HTMLElement>(".app");
+    if (!app) return;
+
+    const expand = () => {
+      frame.style.setProperty("--workspace-height", `${app.offsetHeight}px`);
+      scheduleViewport();
+    };
+    contentSize = new ResizeObserver(expand);
+    contentSize.observe(app);
+    expand();
+  }, { signal });
+
+  const options = { signal, passive: true };
+  window.addEventListener("scroll", scheduleViewport, options);
+  window.addEventListener("resize", scheduleViewport, options);
+  viewport?.addEventListener("scroll", scheduleViewport, options);
+  viewport?.addEventListener("resize", scheduleViewport, options);
+
+  const theme = new MutationObserver(() => {
+    const workspace = frame.contentWindow;
+    workspace?.postMessage({ type: "blog-theme-changed" }, location.origin);
+  });
+  theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  signal.addEventListener("abort", () => {
+    theme.disconnect();
+    contentSize?.disconnect();
+    if (pending !== undefined) cancelAnimationFrame(pending);
+  }, { once: true });
+}
+
 class BlogFluxWorkspace extends HTMLElement {
   bridge?: ReturnType<typeof createFluxBridge>;
   private cleanup?: () => void;
@@ -275,6 +332,7 @@ class BlogFluxWorkspace extends HTMLElement {
     const controller = new AbortController();
     const options = { signal: controller.signal };
     this.bridge = createFluxBridge();
+    fitFluxFrame(frame, controller.signal);
     frame.src = "/flux-todo/workspace.html";
 
     const refresh = () => {

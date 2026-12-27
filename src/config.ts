@@ -1,10 +1,10 @@
 export const SITE = {
   website: "https://tangkee0202.github.io/",
-  author: "Tangkee",
+  author: "TangKee",
   profile: process.env.PUBLIC_SOCIAL_GITHUB ?? "", // set in .env
   desc: "记录技术、学习与生活",
-  title: "Tangkee 的博客",
-  ogImage: "devosfera-og.webp", // located in the public folder
+  title: "TangKee 的博客",
+  ogImage: "tangkee-og.webp", // located in the public folder
   lightAndDarkMode: true,
   postPerIndex: 6,
   postPerPage: 12,

@@ -21,28 +21,26 @@ body { color: var(--text, #152644); }
 }
 
 /* Workbench-specific sizing and palette adjustments kept separate from upstream CSS. */
-html:not([class*="theme-"]):not(.dark) body {
+html:not(.blog-embedded, [class*="theme-"], .dark) body {
   background-image: radial-gradient(ellipse at 18% 0%, #e8edf8 0, transparent 55%),
     linear-gradient(150deg, #f6f8fc, #e9eef5);
 }
-html:not([class*="theme-"]):not(.dark) .header,
-html:not([class*="theme-"]):not(.dark) .card,
-html:not([class*="theme-"]):not(.dark) .tab-bar {
+html:not(.blog-embedded, [class*="theme-"], .dark) :is(.header, .card, .tab-bar) {
   background: rgb(255 255 255 / 76%);
   border-color: rgb(118 140 178 / 20%);
   box-shadow: 0 8px 30px rgb(31 48 81 / 7%);
 }
-html:not([class*="theme-"]):not(.dark) .header-icon {
+html:not(.blog-embedded, [class*="theme-"], .dark) .header-icon {
   color: #fff;
   background: linear-gradient(145deg, #5274bc, #2e477d);
   border-color: rgb(255 255 255 / 54%);
 }
-html:not([class*="theme-"]):not(.dark) .blog-quick-add {
+html:not(.blog-embedded, [class*="theme-"], .dark) .blog-quick-add {
   color: white;
   background: #39598f;
   border-color: transparent;
 }
-html:not([class*="theme-"]):not(.dark) .blog-quick-add:hover {
+html:not(.blog-embedded, [class*="theme-"], .dark) .blog-quick-add:hover {
   background: #2c487c;
 }
 .board-bar #board-add-btn { flex: 0 0 auto; margin-left: auto; }
@@ -94,3 +92,80 @@ body.dark .modal.settings-help-dialog { background: var(--surface-dark); color: 
 .settings-help-dialog::backdrop { background: rgb(15 23 42 / 55%); }
 .settings-help-dialog .modal-header { position: sticky; top: 0; z-index: 1; background: inherit; }
 .settings-help-body { display: grid; gap: 0.85rem; }
+
+/* The embedded app inherits the blog palette and grows with its active tab. */
+html.blog-embedded {
+  --text: var(--blog-foreground);
+  --text-dark: var(--text);
+  --muted: color-mix(in srgb, var(--text) 74%, var(--blog-background));
+  --muted-dark: var(--muted);
+  --accent: var(--blog-accent);
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, var(--text));
+  --accent-muted: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-muted-dark: var(--accent-muted);
+  --surface: color-mix(in srgb, var(--text) 5%, var(--blog-background));
+  --surface-dark: var(--surface);
+  --gl: color-mix(in srgb, var(--text) 3%, var(--blog-background));
+  --gl-dark: var(--gl);
+  --gl-strong: color-mix(in srgb, var(--text) 7%, var(--blog-background));
+  --gl-strong-dark: var(--gl-strong);
+  --gl-subtle: color-mix(in srgb, var(--blog-muted) 15%, var(--blog-background));
+  --gl-subtle-dark: var(--gl-subtle);
+  --gl-border: color-mix(in srgb, var(--blog-border) 29%, var(--blog-background));
+  --gl-border-dark: var(--gl-border);
+  --gl-border-subtle: color-mix(in srgb, var(--text) 14%, var(--blog-background));
+  --gl-border-subtle-dark: var(--gl-border-subtle);
+  --gl-shadow: 0 8px 24px color-mix(in srgb, var(--text) 6%, transparent);
+  --gl-shadow-dark: var(--gl-shadow);
+  --shadow-sm: 0 2px 8px color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+html.blog-embedded,
+html.blog-embedded body {
+  height: auto;
+  min-height: 0;
+  overflow: clip;
+  overscroll-behavior: auto;
+  background: transparent;
+  color: var(--text);
+  color-scheme: light;
+}
+html.blog-embedded.dark, html.blog-embedded body.dark { color-scheme: dark; }
+.blog-embedded .app {
+  flex: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
+  padding-inline: 0;
+}
+.blog-embedded :is(#dark-btn, .setting-row:has(#theme-settings-grid, #dm-chips)) {
+  display: none;
+}
+.blog-embedded .header-icon {
+  color: var(--accent);
+  background: var(--accent-muted);
+  border-color: var(--gl-border);
+}
+.blog-embedded .blog-quick-add {
+  color: var(--accent);
+  background: var(--accent-muted);
+  border-color: var(--gl-border);
+}
+.blog-embedded body :is(.tab-bar, .modal, .quick-actions-sheet, .pomo-card, .focus-card, .toast, .cat-ac),
+.blog-embedded body.dark :is(.tab-bar, .modal, .quick-actions-sheet, .pomo-card, .focus-card, .toast, .cat-ac) {
+  background: var(--surface);
+  border-color: var(--gl-border);
+}
+.blog-embedded .tab-bar { bottom: var(--embed-bottom, 0px); }
+.blog-embedded :is(.toast, .pomo-mini) { bottom: calc(var(--embed-bottom, 0px) + 64px); }
+.blog-embedded :is(.modal-backdrop, .pomo-overlay, .focus-overlay, .modal.settings-help-dialog) {
+  top: var(--embed-top, 0px);
+  bottom: var(--embed-bottom, 0px);
+}
+.blog-embedded .modal { max-height: calc(var(--embed-visible-height, 100vh) - 32px); }
+.blog-embedded .modal.settings-help-dialog {
+  max-height: min(46rem, calc(var(--embed-visible-height, 100vh) - 24px));
+}
+.blog-embedded :is(.quick-actions-sheet, .pomo-card, .focus-card) {
+  max-height: 100%;
+  overflow-y: auto;
+}

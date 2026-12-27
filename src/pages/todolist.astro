@@ -48,13 +48,10 @@ import Layout from "@/layouts/Layout.astro";
   iframe {
     display: block;
     width: 100%;
-    min-height: 35rem;
-    height: calc(100dvh - 7.5rem);
-    border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
-    border-radius: 1.2rem;
-    background: var(--background);
-    box-shadow: 0 1rem 3.5rem
-      color-mix(in srgb, var(--foreground) 10%, transparent);
+    min-height: clamp(22rem, 65svh, 35rem);
+    height: var(--workspace-height, 0px);
+    border: 0;
+    scroll-margin-top: 5rem;
   }
 
   .flux-credit {
@@ -69,11 +66,4 @@ import Layout from "@/layouts/Layout.astro";
     text-underline-offset: 0.15em;
   }
 
-  @media (max-width: 38rem) {
-    iframe {
-      min-height: 32rem;
-      height: calc(100dvh - 5rem);
-      border-radius: 0.85rem;
-    }
-  }
 </style>
