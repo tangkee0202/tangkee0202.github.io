@@ -46,7 +46,7 @@ const isActive = (path: string) => {
       >
         <!-- Logo -->
         <a
-          href="/"
+          href="/about/"
           class="group relative z-20 flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl shrink-0"
         >
           <!-- <span class="nav-logo-text">{SITE.title}</span> -->
@@ -73,7 +73,7 @@ const isActive = (path: string) => {
           <!-- Mobile hamburger (animated lines) -->
           <button
             id="menu-btn"
-            class="hamburger-btn sm:hidden"
+            class="hamburger-btn md:hidden"
             aria-label="Open Menu"
             aria-expanded="false"
             aria-controls="mobile-menu"
@@ -85,8 +85,16 @@ const isActive = (path: string) => {
             </div>
           </button>
 
-          <!-- Desktop links (always visible on sm+) -->
-          <ul class="hidden sm:flex sm:flex-row sm:items-center sm:gap-1">
+          <!-- Desktop links (visible from the md breakpoint) -->
+          <ul class="hidden md:flex md:items-center md:gap-1">
+            <li>
+              <a
+                href="/about"
+                class:list={["nav-link", { "nav-active": isActive("/about") }]}
+                aria-current={isActive("/about") ? "page" : undefined}
+                >About</a
+              >
+            </li>
             <li>
               <a
                 href="/posts"
@@ -103,9 +111,18 @@ const isActive = (path: string) => {
             </li>
             <li>
               <a
-                href="/about"
-                class:list={["nav-link", { "nav-active": isActive("/about") }]}
-                >About</a
+                href="/focus"
+                class:list={["nav-link", { "nav-active": isActive("/focus") }]}
+                aria-current={isActive("/focus") ? "page" : undefined}
+                >Focus</a
+              >
+            </li>
+            <li>
+              <a
+                href="/todolist"
+                class:list={["nav-link", { "nav-active": isActive("/todolist") }]}
+                aria-current={isActive("/todolist") ? "page" : undefined}
+                >TodoList</a
               >
             </li>
             <li class="flex items-center">
@@ -294,6 +311,12 @@ const isActive = (path: string) => {
     transition: color 0.2s ease, background-color 0.2s ease;
   }
 
+  @media (48rem <= width < 64rem) {
+    .nav-link {
+      padding-inline: 0.4rem;
+    }
+  }
+
   .nav-link:focus-visible, .nav-icon-btn:focus-visible, .nav-search-btn:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent);
@@ -395,7 +418,7 @@ const isActive = (path: string) => {
     cursor: pointer;
   }
 
-  @media (min-width: 640px) {
+  @media (min-width: 48rem) {
     .hamburger-btn {
       display: none;
     }

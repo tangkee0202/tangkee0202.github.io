@@ -1,0 +1,60 @@
+<blog-focus-cloud>
+  <button type="button" class="cloud-control" data-cloud-open aria-haspopup="dialog">云同步</button>
+  <dialog class="cloud-dialog" aria-labelledby="cloud-heading" data-cloud-dialog>
+    <div class="cloud-heading">
+      <h2 id="cloud-heading">云同步</h2>
+      <form method="dialog"><button type="submit" class="cloud-control">关闭</button></form>
+    </div>
+    <p class="cloud-account" data-cloud-identity hidden></p>
+    <p class="cloud-message" role="status" data-cloud-status></p>
+    <p class="cloud-detail">保留最近三个月的专注记录和已完成计划。未完成计划继续保留。</p>
+    <div class="cloud-actions">
+      <button type="button" class="cloud-control" data-cloud-login hidden>用 GitHub 登录</button>
+      <button type="button" class="cloud-control" data-cloud-enable hidden>上传本地数据并开启同步</button>
+      <button type="button" class="cloud-control" data-cloud-sync hidden>立即同步</button>
+      <button type="button" class="cloud-control" data-cloud-logout hidden>退出登录</button>
+    </div>
+  </dialog>
+</blog-focus-cloud>
+
+<script>
+  import "@/scripts/focus-cloud";
+</script>
+
+<style>
+  .cloud-control {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent);
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--background) 91%, var(--foreground));
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .cloud-control:disabled { opacity: 0.5; }
+  .cloud-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(29rem, calc(100% - 1.5rem));
+    max-height: 90dvh;
+    overflow: auto;
+    padding: 1.25rem;
+    border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent);
+    border-radius: 1rem;
+    color: var(--foreground);
+    background: var(--background);
+  }
+  .cloud-dialog::backdrop { background: rgb(10 15 28 / 56%); }
+  .cloud-heading, .cloud-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .cloud-heading { justify-content: space-between; }
+  .cloud-heading h2 { font-size: 1.2rem; font-weight: 700; }
+  .cloud-message, .cloud-account { margin-top: 0.75rem; }
+  .cloud-detail { margin-top: 0.45rem; font-size: 0.85rem; }
+  .cloud-actions { margin-top: 0.85rem; }
+</style>
