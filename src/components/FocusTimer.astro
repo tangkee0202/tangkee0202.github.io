@@ -1,0 +1,724 @@
+---
+import { COLOR_THEMES } from "@/vendor/aspeling-pomodoro/constants.js";
+import {
+  defaultDurations,
+  defaultTimerOptions,
+  focusModes,
+  modeLabels,
+} from "@/utils/focus";
+
+const colorLabels = [
+  "珊瑚红",
+  "青草绿",
+  "浅海蓝",
+  "薰衣草",
+  "深紫",
+  "翠绿",
+  "灰蓝",
+  "粉青",
+  "湖绿",
+  "海军蓝",
+  "冰蓝",
+  "松石绿",
+  "陶红",
+  "日落橙",
+  "金茶",
+  "莓红",
+  "胡桃棕",
+  "雾蓝",
+  "石墨灰",
+  "薄荷绿",
+];
+---
+
+<section class="flat-timer" aria-label="番茄钟" data-clock-stage>
+  <div class="timer-surface">
+    <div class="timer-modes" role="group" aria-label="计时模式">
+      {
+        focusModes.map(mode => (
+          <button type="button" data-mode={mode} aria-pressed={mode === "focus"}>
+            {modeLabels[mode]}
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="timer-readout">
+      <p class="current-task" data-current-task>尚未关联任务</p>
+      <p class="clock-time" role="timer" aria-label="剩余时间" data-clock>
+        25:00
+      </p>
+      <progress
+        class="clock-progress"
+        aria-label="本轮进度"
+        max="100"
+        value="0"
+        data-progress></progress>
+    </div>
+
+    <div class="timer-actions">
+      <button class="timer-start" type="button" data-timer-toggle>开始</button>
+      <button class="timer-reset" type="button" data-timer-reset disabled
+        >重置</button
+      >
+      <button class="timer-utility" type="button" data-timer-skip>跳过</button>
+    </div>
+    <p class="timer-message" role="status" data-timer-message></p>
+
+    <div class="timer-footer">
+      <div class="timer-totals">
+        <p class="timer-total" data-total>累计完成 0 轮</p>
+        <div class="goal-summary">
+          <p data-daily-summary>0 / 8 轮</p>
+          <div class="goal-dots" data-daily-dots aria-hidden="true"></div>
+        </div>
+        <p class="sr-only" data-daily-duration>今日已专注 0 分钟</p>
+      </div>
+      <div class="timer-footer-actions">
+        <button
+          class="timer-utility"
+          type="button"
+          data-timer-fullscreen
+          aria-pressed="false">全屏</button
+        >
+        <button
+          class="timer-utility settings-trigger"
+          type="button"
+          data-settings-open
+          aria-haspopup="dialog">计时设置</button
+        >
+      </div>
+    </div>
+  </div>
+
+  <dialog
+    class="timer-settings"
+    aria-labelledby="timer-settings-heading"
+    data-settings
+  >
+    <div class="settings-heading">
+      <h2 id="timer-settings-heading">计时设置</h2>
+      <form method="dialog">
+        <button type="submit" class="timer-utility" aria-label="关闭计时设置"
+          >关闭</button
+        >
+      </form>
+    </div>
+
+    <form id="focus-settings-form" class="settings-form" data-settings-form>
+      <div class="settings-scroll">
+      <fieldset>
+        <legend>计时与休息</legend>
+        <div class="settings-fields duration-fields">
+          {
+            focusModes.map(mode => (
+              <label>
+                {modeLabels[mode]}（分钟）
+                <input
+                  type="number"
+                  name={mode}
+                  min="1"
+                  max="180"
+                  value={defaultDurations[mode]}
+                  required
+                />
+              </label>
+            ))
+          }
+        </div>
+        <div class="settings-row">
+          <label for="focus-long-interval">长休息间隔（轮）</label>
+          <input
+            id="focus-long-interval"
+            type="number"
+            name="longBreakAfter"
+            min="1"
+            max="12"
+            value={defaultTimerOptions.longBreakAfter}
+            required
+          />
+        </div>
+        <label class="settings-row"
+          >自动开始休息 <input type="checkbox" name="autostartBreaks" /></label
+        >
+        <label class="settings-row"
+          >自动开始专注 <input type="checkbox" name="autostartFocus" /></label
+        >
+      </fieldset>
+
+      <fieldset>
+        <legend>任务</legend>
+        <label class="settings-row">
+          <span>自动完成本地待办 <small>达到预计番茄数时勾选</small></span>
+          <input type="checkbox" name="autoCheckTasks" />
+        </label>
+        <label class="settings-row">
+          已完成任务置底 <input type="checkbox" name="completedToBottom" />
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>声音</legend>
+        <label class="settings-row">
+          完成提示音 <input type="checkbox" name="sound" data-sound checked />
+        </label>
+        <div class="settings-fields display-fields">
+          <label>
+            提示音类型
+            <select name="alarmTone">
+              <option value="soft">柔和</option>
+              <option value="bell">清脆</option>
+              <option value="pulse">短促</option>
+            </select>
+          </label>
+          <label>
+            播放次数
+            <input type="number" name="alarmRepeats" min="1" max="5" required />
+          </label>
+        </div>
+        <label class="volume-field">
+          <span>提示音音量 <output data-volume="alarmVolume"></output></span>
+          <input type="range" name="alarmVolume" min="0" max="100" />
+        </label>
+        <button type="button" class="timer-utility sound-preview" data-alarm-preview>试听提示音</button>
+        <label class="settings-row">
+          专注环境声
+          <select name="ambient">
+            <option value="none">关闭</option>
+            <option value="rain">雨声</option>
+            <option value="brown">棕噪声</option>
+          </select>
+        </label>
+        <label class="volume-field">
+          <span>环境声音量 <output data-volume="ambientVolume"></output></span>
+          <input type="range" name="ambientVolume" min="0" max="100" />
+        </label>
+        <button type="button" class="timer-utility sound-preview" data-ambient-preview aria-pressed="false">试听环境声</button>
+        <p class="settings-feedback" role="status" data-sound-status></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>外观</legend>
+        <span class="settings-label" id="focus-colors">主题配色</span>
+        <div class="theme-modes" role="group" aria-label="选择要配色的模式">
+          {focusModes.map(mode => (
+            <button type="button" class="timer-utility" data-theme-mode={mode} aria-pressed={mode === "focus"}>
+              <span aria-hidden="true" />{modeLabels[mode]}
+            </button>
+          ))}
+        </div>
+        <div class="theme-colors" role="radiogroup" aria-labelledby="focus-colors">
+          {
+            COLOR_THEMES.map((color, index) => (
+              <label style={`--swatch: ${color}`} title={colorLabels[index]}>
+                <input type="radio" name="color" value={color} checked={color === defaultTimerOptions.color} />
+                <span class="sr-only">{colorLabels[index]}</span>
+              </label>
+            ))
+          }
+        </div>
+        <label class="settings-row">
+          时间格式
+          <select name="hourFormat">
+            <option value="24">24 小时制</option>
+            <option value="12">12 小时制</option>
+          </select>
+        </label>
+        <label class="settings-row">
+          运行时深色 <input type="checkbox" name="darkWhenRunning" />
+        </label>
+        <div class="settings-row">
+          <span>计时小窗</span>
+          <button type="button" class="timer-utility" data-mini-open>打开小窗</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>通知</legend>
+        <div class="settings-fields display-fields">
+          <label>
+            提醒频率
+            <select name="reminderMode">
+              <option value="last">结束前一次</option>
+              <option value="every">按间隔重复</option>
+            </select>
+          </label>
+          <label>
+            分钟数（0 为关闭）
+            <input type="number" name="reminderMinutes" min="0" max="180" required />
+          </label>
+        </div>
+        <label class="settings-row">
+          本设备系统通知 <input type="checkbox" name="notifications" />
+        </label>
+        <p class="settings-help">保存时将请求浏览器授权。接收提醒时请保持专注页或小窗打开。</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>报告</legend>
+        <label class="settings-row">
+          每周起始日
+          <select name="weekStartsOn">
+            <option value="1">周一</option>
+            <option value="0">周日</option>
+          </select>
+        </label>
+        <label class="settings-row">
+          每日目标（轮）
+          <input type="number" name="dailyGoal" min="1" max="30" required />
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>集成</legend>
+        <div class="settings-row">
+          <span>Todoist</span>
+          <button class="timer-utility" type="button" data-todoist-open>连接 Todoist</button>
+        </div>
+        <label class="webhook-field">
+          Webhook 地址
+          <input type="url" name="webhookUrl" placeholder="https://" maxlength="2048" aria-describedby="focus-webhook-help" />
+        </label>
+        <p id="focus-webhook-help" class="settings-help">填入允许本站跨域访问的 HTTPS 地址。完成专注后发送时间和时长。</p>
+      </fieldset>
+      </div>
+
+      <div class="settings-footer">
+        <p><kbd>空格</kbd> 开始或暂停 · <kbd>F</kbd> 全屏</p>
+        <button type="submit" class="timer-start">保存设置</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+
+<style>
+  .timer-surface, .timer-settings {
+    --timer-action: color-mix(in srgb, var(--accent) 85%, var(--clock-accent));
+    --timer-muted: color-mix(in srgb, var(--foreground) 75%, var(--background));
+  }
+
+  .timer-surface {
+    --timer-hint: color-mix(in srgb, var(--clock-accent) 14%, transparent);
+    padding: clamp(1rem, 4vw, 1.7rem);
+    color: var(--foreground);
+    border: 1px solid var(--panel-border);
+    border-radius: 1.25rem;
+    background:
+      radial-gradient(ellipse at 50% 0%, var(--timer-hint), transparent 69%),
+      color-mix(in srgb, var(--background) 94%, transparent);
+  }
+
+  .flat-timer[data-running-dark] .timer-surface {
+    --background: #141c27;
+    --foreground: #e9eef5;
+    --panel-border: #435166;
+    --panel-fill: #273447;
+    --accent: #aacaff;
+    background: var(--background);
+    color-scheme: dark;
+  }
+
+  .timer-modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100%, 24rem);
+    margin-inline: auto;
+    gap: 0.2rem;
+    padding: 0.25rem;
+    background: var(--panel-fill);
+    border-radius: 0.85rem;
+  }
+
+  .timer-modes button,
+  .timer-start,
+  .timer-reset,
+  .timer-utility {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.9rem;
+    font-weight: 650;
+    border-radius: 0.62rem;
+    white-space: nowrap;
+  }
+
+  .timer-modes button {
+    padding-inline: 0.2rem;
+  }
+
+  .timer-modes button[aria-pressed="true"] {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--timer-action) 13%, var(--background));
+  }
+
+  .timer-modes button[aria-pressed="false"]:hover,
+  .timer-utility:hover {
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  }
+
+  .timer-readout {
+    margin-block: clamp(1.5rem, 5vw, 2rem) 1.7rem;
+    text-align: center;
+  }
+
+  .current-task {
+    font-size: 0.95rem;
+    color: var(--timer-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .clock-time {
+    margin-block: 0.35rem 1rem;
+    font-family: var(--font-cascadia-code), ui-monospace, monospace;
+    font-size: clamp(3.3rem, 11vw, 6.15rem);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    letter-spacing: -0.045em;
+  }
+
+  .clock-progress {
+    display: block;
+    width: min(100%, 19rem);
+    height: 0.28rem;
+    margin-inline: auto;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--foreground) 10%, transparent);
+    accent-color: var(--timer-action);
+  }
+
+  .clock-progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  .clock-progress::-webkit-progress-value {
+    background: var(--timer-action);
+  }
+  .clock-progress::-moz-progress-bar {
+    background: var(--timer-action);
+  }
+
+  .timer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+  }
+
+  .timer-start {
+    min-width: 7.5rem;
+    background: var(--timer-action);
+    color: var(--background);
+  }
+
+  .timer-reset {
+    border: 1px solid var(--panel-border);
+    background: var(--panel-fill);
+  }
+
+  .timer-start:hover,
+  .timer-reset:not(:disabled):hover {
+    filter: brightness(1.1);
+  }
+
+  .timer-reset:disabled {
+    opacity: 0.45;
+  }
+
+  .timer-message {
+    margin-top: 0.75rem;
+    color: var(--accent);
+    text-align: center;
+    font-size: 0.88rem;
+  }
+
+  .timer-message:empty {
+    display: none;
+  }
+
+  .timer-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    margin-top: 1.85rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--panel-border);
+  }
+
+  .timer-totals,
+  .goal-summary,
+  .goal-dots,
+  .timer-footer-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.6rem;
+  }
+
+  .timer-totals {
+    color: var(--timer-muted);
+    font-size: 0.84rem;
+  }
+
+  .goal-dots :global(.dot-group) {
+    display: flex;
+    gap: 0.18rem;
+  }
+  .goal-dots :global(.dot) {
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--foreground) 28%, transparent);
+  }
+  .goal-dots :global(.dot.active) {
+    background: var(--timer-action);
+    border-color: var(--timer-action);
+  }
+
+  .timer-footer-actions {
+    margin-inline-start: auto;
+  }
+  .timer-footer-actions button {
+    min-height: 2rem;
+    padding: 0.28rem 0.4rem;
+  }
+  .settings-trigger {
+    color: var(--accent);
+  }
+
+  .timer-settings {
+    position: fixed;
+    inset: 0;
+    width: min(30rem, calc(100% - 1.5rem));
+    --settings-padding: clamp(0.95rem, 4vw, 1.45rem);
+    max-height: min(90dvh, 48rem);
+    margin: auto;
+    overflow: hidden;
+    color: var(--foreground);
+    background: var(--background);
+    border: 1px solid var(--panel-border);
+    border-radius: 1.1rem;
+    box-shadow: 0 1.5rem 4rem rgb(5 12 22 / 25%);
+  }
+
+  .timer-settings[open], .settings-form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .settings-heading, .settings-footer {
+    padding: 0.8rem var(--settings-padding);
+    flex-shrink: 0;
+  }
+  .timer-settings::backdrop {
+    background: rgb(10 15 28 / 56%);
+  }
+  .settings-heading,
+  .settings-footer,
+  .settings-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .settings-heading h2 {
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  .settings-heading {
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .settings-scroll {
+    display: grid;
+    gap: 1.25rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0.95rem var(--settings-padding) 1.2rem;
+  }
+  .settings-form fieldset {
+    display: grid;
+    gap: 0.62rem;
+    min-width: 0;
+    padding-top: 0.3rem;
+    border-top: 1px solid var(--panel-border);
+  }
+  .settings-form legend {
+    padding-inline-end: 0.65rem;
+    color: var(--accent);
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+  .settings-form label, .settings-row > span, .settings-label {
+    color: var(--timer-muted);
+    font-size: 0.86rem;
+  }
+  .settings-fields {
+    display: grid;
+    gap: 0.58rem;
+  }
+  .duration-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .display-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-fields :is(input, select),
+  .settings-row :is(input[type="number"], select),
+  .webhook-field input {
+    width: 100%;
+    min-height: 2.25rem;
+    padding: 0.32rem 0.45rem;
+    border: 1px solid var(--panel-border);
+    border-radius: 0.5rem;
+    color: var(--foreground);
+    background: var(--panel-fill);
+  }
+  .settings-fields :is(input, select) {
+    margin-top: 0.18rem;
+  }
+  .settings-row input[type="number"] {
+    width: 4.4rem;
+  }
+  .settings-row select { width: auto; max-width: 58%; }
+  .settings-row input[type="checkbox"] {
+    appearance: none;
+    flex: 0 0 2.4rem;
+    width: 2.4rem;
+    height: 1.32rem;
+    border-radius: 1.5rem;
+    background: color-mix(in srgb, var(--foreground) 30%, var(--background));
+    position: relative;
+    cursor: pointer;
+  }
+  .settings-row input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    inset: 0.15rem auto auto 0.15rem;
+    width: 1.02rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: white;
+  }
+  .settings-row input[type="checkbox"]:checked { background: var(--timer-action); }
+  .settings-row input[type="checkbox"]:checked::before { inset-inline-start: 1.23rem; }
+  .settings-row small, .settings-help, .settings-feedback {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--timer-muted);
+  }
+  .settings-feedback:empty { display: none; }
+  .volume-field, .webhook-field { display: grid; gap: 0.24rem; }
+  .volume-field span { display: flex; justify-content: space-between; }
+  .volume-field input { width: 100%; accent-color: var(--timer-action); }
+  .sound-preview { justify-self: start; min-height: 2rem; }
+  .theme-modes { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .theme-modes button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.36rem;
+    min-height: 2rem;
+    padding: 0.28rem 0.5rem;
+  }
+  .theme-modes button[aria-pressed="true"] { border: 1px solid var(--accent); }
+  .theme-modes span {
+    width: 0.7rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--mode-color, var(--accent));
+  }
+  .theme-colors { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .theme-colors label { display: inline-flex; padding: 0.1rem; cursor: pointer; }
+  .theme-colors input {
+    appearance: none;
+    display: block;
+    width: 1.45rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--foreground) 40%, transparent);
+    background: var(--swatch);
+    cursor: pointer;
+  }
+  .theme-colors input:checked {
+    outline: 2px solid var(--foreground);
+    outline-offset: 1px;
+  }
+  .theme-colors input:focus-visible { box-shadow: 0 0 0 4px var(--accent); }
+  .settings-row {
+    min-height: 1.7rem;
+  }
+  .settings-footer {
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--panel-border);
+  }
+  .settings-footer p {
+    color: var(--timer-muted);
+    font-size: 0.75rem;
+  }
+  kbd {
+    padding: 0.05rem 0.2rem;
+    border: 1px solid var(--panel-border);
+    border-radius: 0.24rem;
+  }
+
+  :global([data-focus-stage][data-immersive]) .timer-surface {
+    --background: color-mix(in srgb, var(--clock-accent) 92%, var(--fullscreen-shade));
+    --foreground: var(--fullscreen-ink);
+    --accent: var(--fullscreen-ink);
+    --panel-border: color-mix(in srgb, var(--fullscreen-ink) 30%, transparent);
+    --panel-fill: color-mix(in srgb, var(--fullscreen-ink) 12%, transparent);
+    --timer-action: var(--fullscreen-ink);
+    --timer-muted: color-mix(in srgb, var(--fullscreen-ink) 90%, var(--background));
+    padding: clamp(1rem, 4vw, 2rem);
+    background: var(--background);
+  }
+
+  :global([data-focus-stage][data-immersive]) .flat-timer[data-running-dark] .timer-surface {
+    --background: color-mix(in srgb, var(--clock-accent) 35%, #121927);
+    --foreground: #fff;
+    --accent: #fff;
+    --timer-action: #fff;
+    --timer-muted: #e9eef5;
+    --panel-border: color-mix(in srgb, white 28%, transparent);
+    --panel-fill: color-mix(in srgb, white 12%, transparent);
+  }
+
+  :global([data-focus-stage][data-immersive]) .timer-readout {
+    margin-block: clamp(1rem, 2.8vh, 2.1rem);
+  }
+
+  :global([data-focus-stage][data-immersive]) .clock-time {
+    font-size: clamp(3rem, min(14vw, 19vh), 9rem);
+  }
+
+  :global([data-focus-stage][data-immersive]) .timer-start {
+    min-width: min(10rem, 46vw);
+  }
+
+  @media (max-width: 27rem) {
+    .timer-actions {
+      gap: 0.3rem;
+    }
+    .timer-actions button {
+      min-width: auto;
+      padding-inline: 0.62rem;
+    }
+    .timer-actions .timer-start {
+      min-width: 6rem;
+    }
+    .timer-footer-actions {
+      margin-inline-start: 0;
+    }
+    .settings-fields label {
+      font-size: 0.77rem;
+    }
+    .settings-footer p {
+      display: none;
+    }
+    .settings-footer {
+      justify-content: flex-end;
+    }
+  }
+</style>

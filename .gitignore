@@ -30,3 +30,7 @@ pnpm-debug.log*
 
 public/pagefind
 .vercel
+
+# environment variables
+.env.*
+!.env.example

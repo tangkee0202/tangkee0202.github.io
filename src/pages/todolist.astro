@@ -1,0 +1,79 @@
+---
+import Footer from "@/components/Footer.astro";
+import FocusCloud from "@/components/FocusCloud.astro";
+import Header from "@/components/Header.astro";
+import { SITE } from "@/config";
+import Layout from "@/layouts/Layout.astro";
+---
+
+<Layout
+  title={"TodoList | " + SITE.title}
+  description="用看板和日历管理任务，并将任务带入专注。"
+>
+  <Header />
+  <main id="main-content" class="app-layout">
+    <div class="cloud-entry"><FocusCloud /></div>
+    <blog-flux-workspace>
+      <iframe
+        title="TodoList 任务工作区"
+        referrerpolicy="no-referrer"
+        allow="clipboard-write"></iframe>
+      <noscript><p>请启用 JavaScript 以使用 TodoList。</p></noscript>
+    </blog-flux-workspace>
+    <p class="flux-credit">
+      界面与任务管理源码来自
+      <a
+        href="https://github.com/krebs3r/flux-todo"
+        target="_blank"
+        rel="noopener noreferrer">Flux Todo</a
+      >
+      · <a href="/flux-todo/LICENSE.txt">MIT 许可</a>
+    </p>
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  import "@/scripts/flux-todo";
+</script>
+
+<style>
+  .cloud-entry { display: flex; justify-content: end; padding-top: 0.85rem; }
+
+  blog-flux-workspace {
+    display: block;
+    margin-top: clamp(0.85rem, 3vw, 2.2rem);
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    min-height: 35rem;
+    height: calc(100dvh - 7.5rem);
+    border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+    border-radius: 1.2rem;
+    background: var(--background);
+    box-shadow: 0 1rem 3.5rem
+      color-mix(in srgb, var(--foreground) 10%, transparent);
+  }
+
+  .flux-credit {
+    margin-block: 0.7rem 1.8rem;
+    text-align: end;
+    color: color-mix(in srgb, var(--foreground) 75%, var(--background));
+    font-size: 0.82rem;
+  }
+
+  .flux-credit a {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  @media (max-width: 38rem) {
+    iframe {
+      min-height: 32rem;
+      height: calc(100dvh - 5rem);
+      border-radius: 0.85rem;
+    }
+  }
+</style>

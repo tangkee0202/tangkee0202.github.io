@@ -1,0 +1,141 @@
+<dialog
+  class="todoist-picker"
+  aria-labelledby="todoist-picker-title"
+  data-todoist-dialog
+>
+  <div class="todoist-heading">
+    <h3 id="todoist-picker-title">从 Todoist 导入</h3>
+    <form method="dialog">
+      <button type="submit" class="todoist-outline">关闭</button>
+    </form>
+  </div>
+
+  <label class="todoist-search" data-todoist-search-container hidden>
+    搜索任务
+    <input type="search" data-todoist-search />
+  </label>
+  <p class="todoist-notice" role="status" data-todoist-picker-status></p>
+
+  <ul class="todoist-results" data-todoist-results></ul>
+  <div class="todoist-footer">
+    <button type="button" class="todoist-outline" data-todoist-disconnect
+      >断开连接</button
+    >
+    <button type="button" class="todoist-import" data-todoist-import disabled
+      >导入</button
+    >
+  </div>
+
+  <template data-todoist-option>
+    <li>
+      <label class="todoist-option">
+        <input type="checkbox" />
+        <span>
+          <span class="todoist-option-title" data-todoist-title></span>
+          <span class="todoist-option-meta" data-todoist-meta></span>
+        </span>
+      </label>
+    </li>
+  </template>
+</dialog>
+
+<style>
+  .todoist-picker {
+    position: fixed;
+    inset: 0;
+    width: min(34rem, calc(100% - 1.5rem));
+    max-height: min(88dvh, 42rem);
+    margin: auto;
+    overflow: auto;
+    padding: clamp(1rem, 4vw, 1.5rem);
+    border: 1px solid var(--panel-border);
+    border-radius: 1.25rem;
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 28%);
+  }
+  .todoist-picker::backdrop {
+    background: rgb(10 15 28 / 62%);
+  }
+  .todoist-heading,
+  .todoist-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .todoist-heading {
+    margin-bottom: 0.85rem;
+  }
+  .todoist-heading h3 {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .todoist-footer {
+    margin-top: 0.85rem;
+  }
+  .todoist-outline,
+  .todoist-import {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--panel-border);
+    border-radius: 0.65rem;
+    font-weight: 650;
+  }
+  .todoist-import {
+    background: var(--accent);
+    color: var(--background);
+  }
+  .todoist-import:disabled {
+    opacity: 0.48;
+  }
+  .todoist-search {
+    font-size: 0.875rem;
+  }
+  .todoist-search input {
+    display: block;
+    width: 100%;
+    min-height: 2.5rem;
+    margin-top: 0.3rem;
+    padding: 0.4rem 0.65rem;
+    border: 1px solid var(--panel-border);
+    border-radius: 0.65rem;
+    background: var(--background);
+  }
+  .todoist-notice {
+    margin-block: 0.6rem;
+    font-size: 0.9rem;
+  }
+  .todoist-results {
+    display: grid;
+    gap: 0.35rem;
+    max-height: min(45dvh, 20rem);
+    overflow: auto;
+  }
+  .todoist-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.6rem;
+    align-items: start;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--panel-border);
+    border-radius: 0.65rem;
+    cursor: pointer;
+  }
+  .todoist-option:has(:checked) {
+    border-color: var(--accent);
+  }
+  .todoist-option input {
+    margin-top: 0.25rem;
+    accent-color: var(--accent);
+  }
+  .todoist-option-title {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .todoist-option-meta {
+    display: block;
+    font-size: 0.8rem;
+    color: color-mix(in srgb, var(--foreground) 78%, var(--background));
+  }
+</style>

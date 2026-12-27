@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="referrer" content="no-referrer" />
+    <title>连接 Todoist</title>
+  </head>
+  <body>
+    <main>
+      <h1>连接 Todoist</h1>
+      <p role="status" data-todoist-callback-status>正在检查授权，请稍候。</p>
+      <p><a href="/focus/">返回专注页</a></p>
+    </main>
+    <script>
+      import { finishTodoistAuthorization } from "@/utils/todoist";
+
+      void finishTodoistAuthorization().catch(() => {
+        document.querySelector("[data-todoist-callback-status]")!.textContent =
+          "浏览器无法保存 Todoist 连接。";
+      });
+    </script>
+  </body>
+</html>

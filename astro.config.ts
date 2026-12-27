@@ -54,6 +54,8 @@ export default defineConfig({
   },
   env: {
     schema: {
+      PUBLIC_SUPABASE_URL: envField.string({ access: "public", context: "client", optional: true }),
+      PUBLIC_SUPABASE_PUBLISHABLE_KEY: envField.string({ access: "public", context: "client", optional: true }),
       PUBLIC_GOOGLE_SITE_VERIFICATION: envField.string({
         access: "public",
         context: "client",

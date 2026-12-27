@@ -1,0 +1,10 @@
+{
+  "client_id": "https://tangkee0202.github.io/todoist-client.json",
+  "client_name": "Tangkee 的博客 · 专注",
+  "client_uri": "https://tangkee0202.github.io/focus/",
+  "redirect_uris": ["https://tangkee0202.github.io/focus/todoist-callback/"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "data:read_write"
+}

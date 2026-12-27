@@ -17,7 +17,7 @@ const isActive = (path: string) => {
 };
 ---
 
-<div id="mobile-menu" class="mobile-menu sm:hidden" aria-hidden="true">
+<div id="mobile-menu" class="mobile-menu md:hidden" aria-hidden="true">
   <!-- Overlay/Backdrop -->
   <div class="mobile-menu-backdrop"></div>
 
@@ -29,9 +29,18 @@ const isActive = (path: string) => {
       <div class="mobile-menu-inner">
         <nav class="mobile-nav-links">
           <a
+            href="/about"
+            class:list={["mobile-nav-link", { active: isActive("/about") }]}
+            aria-current={isActive("/about") ? "page" : undefined}
+            style="--i:0"
+          >
+            <span class="mobile-nav-indicator"></span>
+            <span>About</span>
+          </a>
+          <a
             href="/posts"
             class:list={["mobile-nav-link", { active: isActive("/posts") }]}
-            style="--i:0"
+            style="--i:1"
           >
             <span class="mobile-nav-indicator"></span>
             <span>Posts</span>
@@ -39,18 +48,28 @@ const isActive = (path: string) => {
           <a
             href="/tags"
             class:list={["mobile-nav-link", { active: isActive("/tags") }]}
-            style="--i:1"
+            style="--i:2"
           >
             <span class="mobile-nav-indicator"></span>
             <span>Tags</span>
           </a>
           <a
-            href="/about"
-            class:list={["mobile-nav-link", { active: isActive("/about") }]}
-            style="--i:2"
+            href="/focus"
+            class:list={["mobile-nav-link", { active: isActive("/focus") }]}
+            aria-current={isActive("/focus") ? "page" : undefined}
+            style="--i:3"
           >
             <span class="mobile-nav-indicator"></span>
-            <span>About</span>
+            <span>Focus</span>
+          </a>
+          <a
+            href="/todolist"
+            class:list={["mobile-nav-link", { active: isActive("/todolist") }]}
+            aria-current={isActive("/todolist") ? "page" : undefined}
+            style="--i:4"
+          >
+            <span class="mobile-nav-indicator"></span>
+            <span>TodoList</span>
           </a>
           {
             SITE.showArchives && (
@@ -60,7 +79,7 @@ const isActive = (path: string) => {
                   "mobile-nav-link",
                   { active: isActive("/archives") },
                 ]}
-                style="--i:3"
+                style="--i:5"
               >
                 <span class="mobile-nav-indicator" />
                 <span>Archives</span>
@@ -75,7 +94,7 @@ const isActive = (path: string) => {
                   "mobile-nav-link",
                   { active: isActive("/galleries") },
                 ]}
-                style="--i:4"
+                style="--i:6"
               >
                 <span class="mobile-nav-indicator" />
                 <span>Galleries</span>
