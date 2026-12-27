@@ -68,30 +68,36 @@ function connectCloud(root: HTMLElement) {
   let text = "";
   let connected = false;
 
-  function currentCache() {
-    const saved = readCache();
+  function currentCache(saved = readCache()) {
     if (!saved || saved.endpoint !== endpoint || saved.owner !== owner) return null;
     return saved;
   }
 
+  function hasBindingConflict(saved = readCache()) {
+    if (!owner) return false;
+    const binding = store.state.cloudBinding;
+    return Boolean(
+      (saved && !currentCache(saved)) || (binding && binding !== endpoint + "|" + owner)
+    );
+  }
+
   function render() {
     const existing = readCache();
-    const conflict = Boolean(owner && existing && !currentCache());
-    connected = Boolean(owner && currentCache());
+    const conflict = hasBindingConflict(existing);
+    connected = Boolean(!conflict && currentCache(existing));
     identity.hidden = !owner;
     identity.textContent = displayName;
     login.hidden = !client || Boolean(owner);
-    enable.hidden = !client || !owner || connected || conflict;
+    enable.hidden = !client || !owner || connected || conflict || waiting || !text;
     manual.hidden = !connected;
     logout.hidden = !owner;
     for (const control of [login, enable, manual, logout]) control.disabled = waiting || turningOn;
     button.textContent = connected ? "云同步已开启" : "云同步";
-    status.textContent = text || (!client
+    status.textContent = !client
       ? "请先配置本站的 Supabase 项目。"
-      : !owner ? "同一 GitHub 账号可在电脑和手机同步专注记录和计划。"
       : conflict ? "此浏览器的数据已绑定另一个账号或项目。请用原账号同步，避免把本地历史传给其他账号。"
-      : connected ? "专注记录和计划会自动同步。"
-      : "开启后会合并此浏览器最近三个月的记录和保留的计划。");
+      : text || (!owner ? "用 GitHub 登录后，此浏览器的专注记录和计划会自动同步。"
+        : connected ? "专注记录和计划会自动同步。" : "正在开启自动同步…");
   }
 
   function applySession(session: Session | null) {
@@ -100,21 +106,26 @@ function connectCloud(root: HTMLElement) {
     owner = next;
     const profile = session?.user.user_metadata;
     displayName = owner ? String(profile?.user_name ?? profile?.preferred_username ?? session?.user.email ?? "GitHub") : "";
+    store.refresh();
     render();
-    if (connected) planSync(0);
+    planSync(0);
   }
 
-  async function migrateFluxPlans() {
+  async function migrateFluxPlans(account: string) {
     const boards = await readFluxPlans();
+    if (lifetime.signal.aborted || owner !== account) return;
     store.refresh();
+    if (hasBindingConflict()) return;
     if (restoreFluxDetails(store.state, boards)) {
       if (!store.save()) throw new Error("浏览器无法保存计划数据。");
       window.dispatchEvent(new Event("focus-cloud-merged"));
     }
   }
 
-  async function sync(activate = false) {
-    if (!client || !owner || waiting || lifetime.signal.aborted || (!activate && !currentCache())) return;
+  async function sync() {
+    if (!client || !owner || waiting || turningOn || lifetime.signal.aborted) return;
+    store.refresh();
+    if (hasBindingConflict()) { render(); return; }
     if (!navigator.onLine || !store.persistent) {
       text = navigator.onLine ? "浏览器拒绝本地存储，无法安全同步。" : "当前离线，记录暂存于本机。";
       render();
@@ -130,10 +141,10 @@ function connectCloud(root: HTMLElement) {
       const exchange = async () => {
         if (lifetime.signal.aborted || owner !== account) return;
         const baseline = currentCache();
-        if (!baseline && !activate) return;
-        if (activate && readCache() && !baseline) throw new Error("此浏览器已绑定另一个同步账号。");
-        if (activate) await migrateFluxPlans();
+        if (!baseline) await migrateFluxPlans(account);
+        if (lifetime.signal.aborted || owner !== account) return;
         store.refresh();
+        if (hasBindingConflict()) return;
         const binding = endpoint + "|" + account;
         const originalBinding = store.state.cloudBinding;
         const snapshot = captureCloudEntries(store.state);
@@ -183,7 +194,7 @@ function connectCloud(root: HTMLElement) {
   }
 
   function planSync(delay = 500) {
-    if (!client || !currentCache() || lifetime.signal.aborted) return;
+    if (!client || !owner || lifetime.signal.aborted) return;
     window.clearTimeout(scheduled);
     scheduled = window.setTimeout(() => void sync(), delay);
   }
@@ -205,7 +216,7 @@ function connectCloud(root: HTMLElement) {
       render();
     }
   }, options);
-  enable.addEventListener("click", () => void sync(true), options);
+  enable.addEventListener("click", () => void sync(), options);
   manual.addEventListener("click", () => void sync(), options);
   logout.addEventListener("click", async () => {
     if (!client) return;
