@@ -1,14 +1,16 @@
 import type { FocusSession, FocusState } from "@/utils/focus";
 import {
+  focusMinutes,
   formatFocusClock,
   formatFocusDuration,
+  formatRecordedFocusDuration,
   getFocusPeriod,
   getFocusSummary,
   getReportOffset,
   localDayKey,
-  reportBucketKey,
   type ReportRange,
 } from "@/utils/focus-report";
+import { focusRetentionCutoff } from "@/utils/focus-retention";
 import { connectReportEditors, localReportDateTime } from "./focus-report-editor";
 
 const shortDate = new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" });
@@ -20,6 +22,11 @@ const clocks = {
   "24": new Intl.DateTimeFormat("zh-CN", { ...timeFields, hourCycle: "h23" }),
 };
 const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+const rangeLabels = {
+  week: { period: "周", bucket: "每日" },
+  month: { period: "月", bucket: "每周" },
+  year: { period: "年", bucket: "每月" },
+};
 const pageSize = 10;
 
 type Period = ReturnType<typeof getFocusPeriod>;
@@ -35,7 +42,13 @@ function csvCell(value: string | number) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
-function downloadPeriod(period: Period) {
+function lastIncludedDay(end: Date) {
+  const lastDay = new Date(end);
+  lastDay.setDate(lastDay.getDate() - 1);
+  return lastDay;
+}
+
+function downloadPeriod(period: Period, range: ReportRange) {
   const lines = [
     ["开始时间（本地）", "结束时间（本地）", "项目", "任务", "实际分钟"],
     ...period.records.map(record => [
@@ -43,14 +56,14 @@ function downloadPeriod(period: Period) {
       localReportDateTime(record.completedAt).replace("T", " "),
       period.resolveProject(record).name,
       record.taskName ?? "",
-      Math.round(record.durationMs / 60_000),
+      focusMinutes(record.durationMs),
     ]),
   ].map(cells => cells.map(csvCell).join(","));
   const csv = new Blob(["\ufeff" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(csv);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "专注记录-" + localDayKey(period.start) + ".csv";
+  link.download = rangeLabels[range].period + "专注记录-" + localDayKey(period.start) + ".csv";
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -75,18 +88,20 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
     get<HTMLTemplateElement>(selector).content.firstElementChild!.cloneNode(true) as T;
 
   let range: ReportRange = "week";
-  let offset = 0;
+  let anchor: Date | undefined;
   let page = 0;
   let selection: string | undefined;
   let revealRecord: string | undefined;
   let selectedTab = tabs[0];
 
   function periodFor(state: FocusState, now: Date) {
-    return getFocusPeriod(state.history, range, offset, now, state.timerOptions.weekStartsOn, state.projects);
+    const { weekStartsOn } = state.timerOptions;
+    const target = anchor ? new Date(Math.max(anchor.getTime(), focusRetentionCutoff(now))) : now;
+    const offset = getReportOffset(range, target, now, weekStartsOn);
+    return getFocusPeriod(state.history, range, offset, now, weekStartsOn, state.projects);
   }
 
   function selectDay(button: HTMLButtonElement) {
-    selection = button.dataset.reportDay;
     for (const item of chart.querySelectorAll<HTMLButtonElement>("[data-report-day]")) {
       item.setAttribute("aria-pressed", String(item === button));
     }
@@ -97,10 +112,10 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
     item.querySelector<HTMLElement>(".project-swatch")!.style.setProperty("--project-color", color);
   }
 
-  function renderSummary(period: Period, now: Date) {
+  function renderSummary(period: Period, now: Date, cutoff: number) {
     const activeDay = document.activeElement instanceof HTMLButtonElement
       ? document.activeElement.dataset.reportDay : undefined;
-    const peakMinutes = Math.max(1, ...period.days.map(day => Math.ceil(day.durationMs / 60_000)));
+    const peakMinutes = Math.max(1, ...period.buckets.map(bucket => Math.ceil(bucket.durationMs / 60_000)));
     const scale = Math.ceil(peakMinutes / 4);
     const maxDuration = scale * 4 * 60_000;
     get("[data-report-ticks]").replaceChildren(...[4, 3, 2, 1, 0].map(tick => {
@@ -108,15 +123,40 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
       label.textContent = formatFocusClock(tick * scale * 60_000);
       return label;
     }));
-    chart.setAttribute("aria-label", range === "year" ? "每月专注时长" : "每日专注时长");
-    chart.style.setProperty("--report-days", String(period.days.length));
-    const bars = period.days.map(({ date, durationMs, groups }, index) => {
+    chart.setAttribute("aria-label", rangeLabels[range].bucket + "专注时长");
+    chart.style.setProperty("--report-columns", String(period.buckets.length));
+    const bars = period.buckets.map(({ start, end, key, durationMs, groups }) => {
       const button = clone<HTMLButtonElement>("[data-report-bar]");
-      button.dataset.reportDay = reportBucketKey(date, range);
+      button.dataset.reportDay = key;
       const fill = button.querySelector<HTMLElement>("[data-report-bar-fill]")!;
       fill.style.setProperty("--report-height", (durationMs / maxDuration) * 100 + "%");
-      const label = range === "year" ? date.getMonth() + 1 + "月" : shortDate.format(date);
-      const breakdown = [label, formatFocusDuration(durationMs)];
+      const caption = button.querySelector<HTMLElement>("[data-report-day-label]")!;
+      let dateLabel = shortDate.format(start);
+      if (range === "week") {
+        caption.textContent = "周" + weekdays[start.getDay()];
+        const day = button.querySelector<HTMLElement>("[data-report-day-date]")!;
+        day.textContent = (start.getMonth() + 1) + "/" + start.getDate();
+        day.hidden = false;
+      } else if (range === "month") {
+        const lastDay = lastIncludedDay(end);
+        caption.textContent = start.getDate() === lastDay.getDate()
+          ? start.getDate() + "日" : start.getDate() + "–" + lastDay.getDate() + "日";
+        if (start.getDate() !== lastDay.getDate()) dateLabel += " — " + shortDate.format(lastDay);
+      } else {
+        caption.textContent = start.getMonth() + 1 + "月";
+        dateLabel = monthLabel.format(start);
+      }
+      const breakdown = [dateLabel];
+      if (end.getTime() <= cutoff) {
+        button.dataset.reportUnavailable = "";
+        breakdown.push("超出记录保留期");
+      } else if (start > now) {
+        button.dataset.reportUnavailable = "";
+        breakdown.push("尚未开始");
+      } else {
+        breakdown.push(formatRecordedFocusDuration(durationMs));
+        if (start.getTime() < cutoff) breakdown.push("仅统计保留期内的记录");
+      }
       for (const group of period.groups) {
         const duration = groups.get(group.id);
         if (!duration) continue;
@@ -128,18 +168,15 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
       }
       button.setAttribute("aria-label", breakdown.join(" · "));
       button.title = breakdown.join(" · ");
-      const caption = button.querySelector("[data-report-day-label]")!;
-      if (range === "week") caption.textContent = "周" + weekdays[date.getDay()];
-      if (range === "year") caption.textContent = label;
-      if (range === "month" && (index === 0 || (index + 1) % 5 === 0 || index === period.days.length - 1)) {
-        caption.textContent = String(date.getDate());
-      }
       return button;
     });
 
     chart.replaceChildren(...bars);
+    const latestRecorded = period.buckets.findLastIndex(bucket => bucket.durationMs > 0);
+    const current = period.buckets.findIndex(bucket => bucket.start <= now && now < bucket.end);
     const day = bars.find(button => button.dataset.reportDay === selection) ??
-      bars.find(button => button.dataset.reportDay === reportBucketKey(now, range)) ?? bars[0];
+      bars[latestRecorded] ?? bars[current] ??
+      bars.find(button => !button.hasAttribute("data-report-unavailable")) ?? bars[0];
     selectDay(day);
     if (activeDay) bars.find(button => button.dataset.reportDay === activeDay)?.focus();
     get("[data-report-chart-empty]").hidden = period.records.length > 0;
@@ -173,19 +210,23 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
       date.textContent = fullDate.format(completedAt);
       const end = row.querySelector<HTMLTimeElement>("[data-record-end]")!;
       end.dateTime = completedAt.toISOString();
-      end.textContent = clock.format(completedAt);
+      end.textContent = (record.startedAt === null ? "结束 " : "") + clock.format(completedAt);
+      end.title = localReportDateTime(record.completedAt).replace("T", " ");
       const start = row.querySelector<HTMLTimeElement>("[data-record-start]")!;
-      if (record.startedAt === null) start.textContent = "未记录";
-      else {
-        const date = new Date(record.startedAt);
-        start.dateTime = date.toISOString();
-        start.textContent = (localDayKey(date) === localDayKey(completedAt) ? "" : shortDate.format(date) + " ") +
-          clock.format(date);
+      if (record.startedAt !== null) {
+        const startedAt = new Date(record.startedAt);
+        const formatDate = startedAt.getFullYear() === completedAt.getFullYear() ? shortDate : fullDate;
+        const datePrefix = localDayKey(startedAt) === localDayKey(completedAt) ? "" : formatDate.format(startedAt) + " ";
+        start.hidden = false;
+        row.querySelector<HTMLElement>("[data-record-separator]")!.hidden = false;
+        start.dateTime = startedAt.toISOString();
+        start.textContent = datePrefix + clock.format(startedAt);
+        start.title = localReportDateTime(record.startedAt).replace("T", " ");
       }
       const project = period.resolveProject(record);
       row.querySelector("[data-record-project]")!.textContent = project.name;
       row.querySelector("[data-report-task]")!.textContent = record.taskName ?? "未关联任务";
-      row.querySelector("[data-report-duration]")!.textContent = String(Math.round(record.durationMs / 60_000));
+      row.querySelector("[data-report-duration]")!.textContent = formatRecordedFocusDuration(record.durationMs);
       row.querySelector("[data-report-record-actions]")!.setAttribute("aria-label",
         "记录操作 " + (record.taskName ?? project.name) + " " + clock.format(completedAt));
       paintProject(row, project.color);
@@ -193,7 +234,8 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
     }));
 
     const hasRecords = period.records.length > 0;
-    get("[data-report-record-count]").textContent = period.records.length + " 条";
+    get("[data-report-record-count]").textContent =
+      period.records.length + " 条 · " + formatRecordedFocusDuration(period.durationMs);
     get("[data-report-table]").hidden = !hasRecords;
     get("[data-report-detail-empty]").hidden = hasRecords;
     get("[data-report-pagination]").hidden = pageCount === 1;
@@ -215,6 +257,7 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
     if (!dialog.open) return;
     const now = new Date();
     const state = hooks.getState();
+    const cutoff = focusRetentionCutoff(now);
     const activity = getFocusSummary(state, now);
     const period = periodFor(state, now);
     get("[data-report-total]").textContent = formatFocusDuration(activity.todayDurationMs);
@@ -223,26 +266,31 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
     const legacy = get("[data-report-legacy]");
     legacy.hidden = activity.legacyCount === 0;
     legacy.textContent = "较早的 " + activity.legacyCount + " 轮已计入番茄数，缺少日期和时长记录。";
-    get("[data-report-period-total]").textContent = formatFocusDuration(period.durationMs);
-    const lastDay = new Date(period.end);
-    lastDay.setDate(lastDay.getDate() - 1);
+    const periodLabel = rangeLabels[range].period;
+    get("[data-report-period-heading]").textContent = periodLabel + "专注时长";
+    get("[data-report-detail-heading]").textContent = periodLabel + "专注记录";
+    get("[data-report-period-total]").textContent = formatRecordedFocusDuration(period.durationMs);
+    get("[data-report-retention]").hidden = period.start.getTime() >= cutoff;
+    const lastDay = lastIncludedDay(period.end);
+    const endDate = period.start.getFullYear() === lastDay.getFullYear() ? shortDate : fullDate;
     const label = range === "year" ? period.start.getFullYear() + "年"
       : range === "month" ? monthLabel.format(period.start)
-      : fullDate.format(period.start) + " — " + shortDate.format(lastDay);
+      : fullDate.format(period.start) + " — " + endDate.format(lastDay);
     get("[data-report-date-range]").textContent = label;
-    next.disabled = offset === 0;
+    previous.disabled = period.start.getTime() <= cutoff;
+    next.disabled = period.end > now;
     for (const button of rangeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.reportRange === range));
     }
 
-    if (selectedTab.dataset.reportTab === "summary") renderSummary(period, now);
+    if (selectedTab.dataset.reportTab === "summary") renderSummary(period, now, cutoff);
     else renderDetail(period, state);
   }
 
   const editors = connectReportEditors(dialog, {
     ...hooks,
     reveal(record: FocusSession) {
-      offset = getReportOffset(range, new Date(record.completedAt), new Date(), hooks.getState().timerOptions.weekStartsOn);
+      anchor = new Date(record.completedAt);
       revealRecord = record.id;
       selection = undefined;
       render();
@@ -293,20 +341,22 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
       const nextRange = button.dataset.reportRange as ReportRange;
       if (nextRange === range) return;
       range = nextRange;
-      offset = 0;
       changePeriod();
     }, options);
   }
 
-  previous.addEventListener("click", () => {
-    offset -= 1;
+  function movePeriod(direction: -1 | 1) {
+    const now = new Date();
+    const state = hooks.getState();
+    const period = periodFor(state, now);
+    anchor = direction === -1 ? new Date(period.start.getTime() - 1) : period.end;
+    if (getReportOffset(range, anchor, now, state.timerOptions.weekStartsOn) === 0) anchor = undefined;
     changePeriod();
-  }, options);
-  next.addEventListener("click", () => {
-    offset += 1;
-    changePeriod();
-    if (next.disabled) previous.focus();
-  }, options);
+    if (direction === 1 && next.disabled) previous.focus();
+    if (direction === -1 && previous.disabled) next.focus();
+  }
+  previous.addEventListener("click", () => movePeriod(-1), options);
+  next.addEventListener("click", () => movePeriod(1), options);
   pagePrevious.addEventListener("click", () => {
     page -= 1;
     render();
@@ -319,7 +369,9 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
   }, options);
   chart.addEventListener("click", event => {
     const day = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-report-day]") : null;
-    if (day) selectDay(day);
+    if (!day) return;
+    selection = day.dataset.reportDay;
+    selectDay(day);
   }, options);
 
   get("[data-report-projects-open]").addEventListener("click", () => {
@@ -334,7 +386,7 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
   }, options);
   download.addEventListener("click", () => {
     hooks.beforeOpen();
-    downloadPeriod(periodFor(hooks.getState(), new Date()));
+    downloadPeriod(periodFor(hooks.getState(), new Date()), range);
   }, options);
 
   rows.addEventListener("click", event => {

@@ -1,5 +1,6 @@
 import { validFocusProjectColor, type FocusSession, type FocusState } from "@/utils/focus";
-import { formatFocusDuration, localDayKey, reportProjectColor } from "@/utils/focus-report";
+import { focusMinutes, formatRecordedFocusDuration, localDayKey, reportProjectColor } from "@/utils/focus-report";
+import { focusRetentionCutoff } from "@/utils/focus-retention";
 
 export function localReportDateTime(timestamp: number) {
   const date = new Date(timestamp);
@@ -17,9 +18,10 @@ type ReportEditHooks = {
 
 function filledDate(input: HTMLInputElement, previous?: number | null) {
   if (!input.value) return null;
-  const timestamp = new Date(input.value).getTime();
-  if (previous && Math.floor(previous / 1000) * 1000 === timestamp) return previous;
-  return timestamp;
+  const local = input.value.length === 16 ? input.value + ":00" : input.value;
+  if (previous && localReportDateTime(previous) === local) return previous;
+  const timestamp = new Date(local).getTime();
+  return Number.isFinite(timestamp) && localReportDateTime(timestamp) === local ? timestamp : NaN;
 }
 
 export function connectReportEditors(
@@ -54,7 +56,8 @@ export function connectReportEditors(
     recordStart.value = startedAt === null ? "" : localReportDateTime(startedAt);
     recordStart.required = !record || record.startedAt !== null;
     recordEnd.value = localReportDateTime(record?.completedAt ?? end);
-    recordMinutes.value = record ? String(Math.round(record.durationMs / 60_000)) : "";
+    const fullInterval = record && startedAt !== null && record.durationMs === record.completedAt - startedAt;
+    recordMinutes.value = record && !fullInterval ? String(focusMinutes(record.durationMs)) : "";
     recordMinutes.required = record?.startedAt === null;
     recordTask.value = record?.taskName ?? "";
     const projects = state.projects.map(project => new Option(project.name, project.id));
@@ -66,7 +69,7 @@ export function connectReportEditors(
     find("[data-report-record-heading]").textContent = record ? "编辑专注记录" : "补录专注";
     find("[data-report-record-notice]").textContent = record?.startedAt === null
       ? "这条旧记录没有开始时间，可以保留空白。"
-      : "分钟数留空时会按起止时间计算。中途暂停过时，可以填写实际专注分钟数。";
+      : "留空时按起止时间计算。中途暂停过时可填写实际专注分钟数，支持小数。";
     recordError.textContent = "";
     recordEditor.showModal();
   }
@@ -75,8 +78,13 @@ export function connectReportEditors(
     event.preventDefault();
     const startedAt = filledDate(recordStart, editing?.startedAt);
     const completedAt = filledDate(recordEnd, editing?.completedAt);
-    if (!completedAt || completedAt < 1 || completedAt > Date.now()) {
+    const now = new Date();
+    if (!completedAt || completedAt < 1 || completedAt > now.getTime()) {
       recordError.textContent = "请选择已过去的结束时间。";
+      return;
+    }
+    if (completedAt < focusRetentionCutoff(now)) {
+      recordError.textContent = "只能保存最近三个月的专注记录，请修改结束时间。";
       return;
     }
     if (startedAt !== null && (!Number.isFinite(startedAt) || startedAt < 1 || startedAt >= completedAt)) {
@@ -84,9 +92,14 @@ export function connectReportEditors(
       return;
     }
     const interval = startedAt === null ? null : completedAt - startedAt;
-    const minutes = recordMinutes.value ? recordMinutes.valueAsNumber : Math.floor((interval ?? 0) / 60_000);
-    const durationMs = minutes * 60_000;
-    if (!Number.isSafeInteger(durationMs) || minutes < 1 || (interval !== null && durationMs > interval + 999)) {
+    const durationMs = recordMinutes.value
+      ? Math.round(recordMinutes.valueAsNumber * 60_000)
+      : interval ?? 0;
+    // Earlier versions accepted minute rounding on intervals up to 999 ms shorter.
+    const unchangedTiming = editing && editing.startedAt === startedAt &&
+      editing.completedAt === completedAt && editing.durationMs === durationMs;
+    if (!Number.isSafeInteger(durationMs) || durationMs < 60_000 ||
+        (interval !== null && durationMs > interval && !unchangedTiming)) {
       recordError.textContent = "专注时间至少为 1 分钟，且不能超过起止时间之间的时长。";
       return;
     }
@@ -177,7 +190,7 @@ export function connectReportEditors(
   function requestDelete(record: FocusSession) {
     deleting = record;
     find("[data-report-delete-label]").textContent = [
-      localDayKey(new Date(record.completedAt)), record.taskName, formatFocusDuration(record.durationMs),
+      localDayKey(new Date(record.completedAt)), record.taskName, formatRecordedFocusDuration(record.durationMs),
     ].filter(Boolean).join(" · ");
     deleteDialog.showModal();
   }

@@ -81,9 +81,20 @@ export function getReportOffset(range: ReportRange, target: Date, now: Date, wee
   return Math.round((selected.getTime() - current.getTime()) / (7 * 86_400_000));
 }
 
-export function reportBucketKey(date: Date, range: ReportRange) {
-  const key = localDayKey(date);
-  return range === "year" ? key.slice(0, -3) : key;
+function reportBucketBounds(date: Date, range: ReportRange, weekStartsOn: 0 | 1) {
+  if (range === "year") return periodBounds("month", 0, date, weekStartsOn);
+  if (range === "month") {
+    const week = periodBounds("week", 0, date, weekStartsOn);
+    const month = periodBounds("month", 0, date, weekStartsOn);
+    return {
+      start: week.start < month.start ? month.start : week.start,
+      end: week.end > month.end ? month.end : week.end,
+    };
+  }
+  const start = startOfLocalDay(date);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start, end };
 }
 
 const projectPalette = [
@@ -124,14 +135,14 @@ export function getFocusPeriod(
         session.completedAt >= start.getTime() &&
         session.completedAt < end.getTime()
     )
-    .sort((first, second) => second.completedAt - first.completedAt);
+    .sort((first, second) => second.completedAt - first.completedAt || first.id.localeCompare(second.id));
   const resolveProject = buildReportProjects(projects);
-  const bucketTotals = new Map<string, { durationMs: number; groups: Map<string | null, number> }>();
+  const bucketTotals = new Map<number, { durationMs: number; groups: Map<string | null, number> }>();
   const projectTotals = new Map<string | null, ReturnType<typeof resolveProject> & { durationMs: number }>();
   let durationMs = 0;
 
   for (const session of records) {
-    const key = reportBucketKey(new Date(session.completedAt), range);
+    const key = reportBucketBounds(new Date(session.completedAt), range, weekStartsOn).start.getTime();
     const id = session.projectId ?? null;
     let bucket = bucketTotals.get(key);
     if (!bucket) {
@@ -150,21 +161,22 @@ export function getFocusPeriod(
     durationMs += session.durationMs;
   }
 
-  const days = [];
-  const date = new Date(start);
-  while (date < end) {
-    const bucket = bucketTotals.get(reportBucketKey(date, range));
-    days.push({
-      date: new Date(date),
+  const buckets = [];
+  for (let date = start; date < end;) {
+    const bounds = reportBucketBounds(date, range, weekStartsOn);
+    const bucket = bucketTotals.get(bounds.start.getTime());
+    const key = localDayKey(bounds.start);
+    buckets.push({
+      ...bounds,
+      key: range === "year" ? key.slice(0, -3) : key,
       durationMs: bucket?.durationMs ?? 0,
       groups: bucket?.groups ?? new Map<string | null, number>(),
     });
-    if (range === "year") date.setMonth(date.getMonth() + 1);
-    else date.setDate(date.getDate() + 1);
+    date = bounds.end;
   }
 
   const groups = [...projectTotals.values()].sort((a, b) => b.durationMs - a.durationMs);
-  return { start, end, durationMs, days, records, groups, resolveProject };
+  return { start, end, durationMs, buckets, records, groups, resolveProject };
 }
 
 export function formatFocusClock(durationMs: number) {
@@ -180,4 +192,16 @@ export function formatFocusDuration(durationMs: number) {
   if (hours === 0) return minutes + " 分钟";
   if (remainder === 0) return hours + " 小时";
   return hours + " 小时 " + remainder + " 分钟";
+}
+
+export function formatRecordedFocusDuration(durationMs: number) {
+  const seconds = Math.round(durationMs / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  const duration = formatFocusDuration(minutes * 60_000);
+  return remainder === 0 ? duration : duration + " " + remainder + " 秒";
+}
+
+export function focusMinutes(durationMs: number) {
+  return Number((durationMs / 60_000).toFixed(6));
 }

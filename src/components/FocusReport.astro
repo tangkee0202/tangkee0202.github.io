@@ -20,7 +20,7 @@
     <p class="report-note" data-report-legacy hidden></p>
 
     <div class="report-section-heading">
-      <h3>专注时长</h3>
+      <h3 data-report-period-heading>周专注时长</h3>
       <p data-report-period-total></p>
     </div>
     <div data-report-filter-anchor>
@@ -35,6 +35,7 @@
           <p data-report-date-range aria-live="polite"></p>
           <button type="button" class="report-outline" data-report-next aria-label="下一周期" disabled>›</button>
         </div>
+        <p class="report-note report-retention" data-report-retention hidden>记录保留最近三个月。</p>
       </div>
     </div>
 
@@ -60,7 +61,7 @@
 
   <section id="focus-report-detail" role="tabpanel" aria-labelledby="focus-report-detail-tab" data-report-detail hidden>
     <div class="report-section-heading">
-      <h3>专注记录</h3>
+      <h3 data-report-detail-heading>周专注记录</h3>
       <p data-report-record-count></p>
     </div>
     <div data-report-detail-filter-anchor></div>
@@ -74,7 +75,7 @@
         <thead><tr>
           <th scope="col">起止时间</th>
           <th scope="col">项目／任务</th>
-          <th scope="col">分钟</th>
+          <th scope="col">实际专注</th>
           <th scope="col"><span class="sr-only">操作</span></th>
         </tr></thead>
         <tbody data-report-rows></tbody>
@@ -94,7 +95,7 @@
         <label>开始时间<input type="datetime-local" name="start" step="1" /></label>
         <label>结束时间<input type="datetime-local" name="end" step="1" required /></label>
       </div>
-      <label>实际专注分钟数<input type="number" name="duration" min="1" step="1" /></label>
+      <label>实际专注分钟数<input type="number" name="duration" min="1" step="any" /></label>
       <label>项目<select name="project"></select></label>
       <label>任务名称（可选）<input type="text" name="task" maxlength="120" /></label>
       <p class="report-note" data-report-record-notice>留空时根据起止时间计算分钟数。</p>
@@ -135,7 +136,10 @@
       <span class="report-track" aria-hidden="true">
         <span class="report-bar" data-report-bar-fill></span>
       </span>
-      <span class="report-day-label" data-report-day-label aria-hidden="true"></span>
+      <span class="report-day-label" aria-hidden="true">
+        <span data-report-day-label></span>
+        <small data-report-day-date hidden></small>
+      </span>
     </button>
   </template>
   <template data-report-bar-segment><span class="report-segment"></span></template>
@@ -145,7 +149,7 @@
       <td>
         <time data-record-date></time>
         <div class="record-time">
-          <time data-record-start></time><span aria-hidden="true"> – </span><time data-record-end></time>
+          <time data-record-start hidden></time><span data-record-separator hidden> – </span><time data-record-end></time>
         </div>
       </td>
       <td>
@@ -295,6 +299,9 @@
   .report-period p {
     text-align: center;
   }
+  .report-retention {
+    flex-basis: 100%;
+  }
   .report-figure {
     margin-top: 1rem;
   }
@@ -315,7 +322,7 @@
   }
   .report-chart {
     display: grid;
-    grid-template-columns: repeat(var(--report-days, 7), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--report-columns, 7), minmax(0, 1fr));
     min-height: 9.5rem;
     background: repeating-linear-gradient(
         to top,
@@ -354,11 +361,19 @@
     color: var(--accent);
     font-weight: 700;
   }
+  .report-day[data-report-unavailable] .report-track {
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  }
   .report-day:hover .report-bar { filter: brightness(1.12); }
   .report-day-label {
     min-height: 1rem;
     font-size: 0.72rem;
     text-align: center;
+  }
+  .report-day-label small:not([hidden]) {
+    display: block;
+    font-size: 0.65rem;
+    font-weight: 400;
   }
   .report-figure figcaption {
     min-height: 1.4rem;
@@ -475,6 +490,7 @@
       gap: 0.3rem;
     }
     .report-period { flex: 1 1 100%; }
+    .report-day-label { font-size: 0.65rem; }
     .report-table th, .report-table td { padding-inline: 0.25rem; }
     .report-table { font-size: 0.82rem; }
   }
