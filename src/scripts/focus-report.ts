@@ -217,7 +217,7 @@ export function connectFocusReport(root: HTMLElement, hooks: ReportHooks, option
     const state = hooks.getState();
     const activity = getFocusSummary(state, now);
     const period = periodFor(state, now);
-    get("[data-report-total]").textContent = formatFocusDuration(activity.durationMs);
+    get("[data-report-total]").textContent = formatFocusDuration(activity.todayDurationMs);
     get("[data-report-visits]").textContent = activity.visitedDays + " 天";
     get("[data-report-streak]").textContent = activity.streak + " 天";
     const legacy = get("[data-report-legacy]");

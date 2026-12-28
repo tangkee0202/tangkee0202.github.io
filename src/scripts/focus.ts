@@ -395,6 +395,7 @@ function connectWorkspace(root: HTMLElement) {
     if (displayedDay !== localDayKey(new Date())) {
       if (refreshSavedState()) renderTasks();
       renderDaily();
+      refreshReport();
     }
     const now = Date.now();
     if (settleTimer(now)) {

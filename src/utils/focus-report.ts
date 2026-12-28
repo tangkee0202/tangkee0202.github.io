@@ -15,15 +15,19 @@ function startOfLocalDay(date: Date) {
 }
 
 export function getFocusSummary(state: FocusState, now = new Date()) {
+  const today = localDayKey(now);
   const focusDays = new Set<string>();
   let durationMs = 0;
+  let todayDurationMs = 0;
   for (const session of state.history) {
+    const dayKey = localDayKey(new Date(session.completedAt));
     durationMs += session.durationMs;
-    focusDays.add(localDayKey(new Date(session.completedAt)));
+    if (dayKey === today) todayDurationMs += session.durationMs;
+    focusDays.add(dayKey);
   }
 
   const day = startOfLocalDay(now);
-  if (!focusDays.has(localDayKey(day))) day.setDate(day.getDate() - 1);
+  if (!focusDays.has(today)) day.setDate(day.getDate() - 1);
   let streak = 0;
   while (focusDays.has(localDayKey(day))) {
     streak += 1;
@@ -32,6 +36,7 @@ export function getFocusSummary(state: FocusState, now = new Date()) {
 
   return {
     durationMs,
+    todayDurationMs,
     visitedDays: state.visits.length,
     streak,
     legacyCount: Math.max(0, state.completedSessions - state.history.length),
