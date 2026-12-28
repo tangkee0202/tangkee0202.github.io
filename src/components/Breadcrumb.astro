@@ -5,20 +5,29 @@ import { buildBreadcrumbItems } from "@/utils/breadcrumbs";
 
 type Props = {
   withBackButton?: boolean;
+  pageLabel?: string;
+  class?: string;
 };
 
-const { withBackButton = false } = Astro.props as Props;
+const {
+  withBackButton = false,
+  pageLabel,
+  class: layoutClass = "app-layout mt-6 mb-2",
+} = Astro.props as Props;
 
-const breadcrumbs = buildBreadcrumbItems(Astro.url.pathname, {
+const pathItems = buildBreadcrumbItems(Astro.url.pathname, {
   locale: SITE.lang || undefined,
   compactNumericPagination: true,
 });
+const breadcrumbs = !pathItems.length && pageLabel
+  ? [{ label: pageLabel, href: null }]
+  : pathItems;
 
-const currentPageLabel = breadcrumbs.at(-1)?.label ?? "Home";
+const currentPageLabel = pageLabel ?? breadcrumbs.at(-1)?.label ?? "Home";
 ---
 
 <nav
-  class:list={["app-layout mt-6 mb-2", { "overflow-hidden": withBackButton }]}
+  class:list={[layoutClass, { "overflow-hidden": withBackButton }]}
   aria-label={withBackButton ? "Contextual navigation" : "breadcrumb"}
 >
   <div class:list={["flex items-center gap-3", { "justify-between": withBackButton }]}>
@@ -62,8 +71,8 @@ const currentPageLabel = breadcrumbs.at(-1)?.label ?? "Home";
               {item.label}
             </a>
           ) : (
-            <span class="breadcrumb-current" aria-current="page" title={item.label}>
-              {item.label}
+            <span class="breadcrumb-current" aria-current="page" title={currentPageLabel}>
+              {currentPageLabel}
             </span>
           )}
         </li>

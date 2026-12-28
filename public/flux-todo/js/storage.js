@@ -171,6 +171,7 @@
       const snapshot = await readIndexedDbSnapshot(db);
       if (!snapshot || !Object.keys(snapshot).length) return null;
       UI_STORAGE_KEYS.forEach(function(key) {
+        if (typeof fluxHost !== 'undefined' && blogPreferenceKeys.includes(key) && getStoredValue(key) !== null) return;
         if (Object.prototype.hasOwnProperty.call(snapshot, key)) {
           setLocalCacheValue(key, snapshot[key]);
         } else {
@@ -258,6 +259,7 @@
     }
     function loadUiSettings(sourceSnapshot) {
       function getUiValue(key) {
+        if (typeof fluxHost !== 'undefined' && blogPreferenceKeys.includes(key)) return getStoredValue(key);
         return sourceSnapshot && typeof sourceSnapshot[key] === 'string' ? sourceSnapshot[key] : getStoredValue(key);
       }
       return {
@@ -280,12 +282,14 @@
       allSaved = safeSetItem('lang', settings.lang) && allSaved;
       allSaved = safeSetItem('theme', settings.theme) && allSaved;
       allSaved = safeSetItem('notify', settings.notify ? '1' : '0') && allSaved;
-      allSaved = safeSetItem('taskColors', settings.taskColors ? '1' : '0') && allSaved;
-      allSaved = safeSetItem('sort', settings.sort) && allSaved;
       allSaved = safeSetItem('catFilter', settings.catFilter) && allSaved;
       allSaved = safeSetItem('activeTab', settings.activeTab) && allSaved;
-      allSaved = safeSetItem('exportReminder', settings.exportReminder ? '1' : '0') && allSaved;
-      allSaved = safeSetItem('exportReminderDays', String(settings.exportReminderDays)) && allSaved;
+      if (typeof fluxHost === 'undefined') {
+        allSaved = safeSetItem('taskColors', settings.taskColors ? '1' : '0') && allSaved;
+        allSaved = safeSetItem('sort', settings.sort) && allSaved;
+        allSaved = safeSetItem('exportReminder', settings.exportReminder ? '1' : '0') && allSaved;
+        allSaved = safeSetItem('exportReminderDays', String(settings.exportReminderDays)) && allSaved;
+      }
       return allSaved;
     }
     function save() {

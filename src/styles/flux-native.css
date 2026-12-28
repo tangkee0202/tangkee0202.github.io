@@ -1,0 +1,272 @@
+/* Blog layout and palette for the native Flux Todo workspace. */
+.flux-root.blog-embedded {
+  --blog-background: var(--background);
+  --blog-foreground: var(--foreground);
+  --blog-accent: var(--flux-site-accent);
+  --blog-muted: var(--flux-site-muted);
+  --blog-border: var(--border);
+  --gl: color-mix(in srgb, var(--text) 2%, transparent);
+  --gl-strong: color-mix(in srgb, var(--text) 5%, var(--blog-background));
+  --gl-border: color-mix(in srgb, var(--text) 18%, var(--blog-background));
+  --gl-border-subtle: color-mix(in srgb, var(--text) 12%, transparent);
+  --gl-shadow: none;
+  --shadow-sm: none;
+}
+
+.flux-root.blog-embedded,
+.flux-root.blog-embedded .flux-body {
+  overflow: visible;
+  font-family: var(--font-wotfard, system-ui), sans-serif;
+}
+
+.flux-root .app { display: block; padding: 0; }
+.flux-root .header { display: none; }
+.flux-root .tab-panel { max-width: none; }
+.flux-root .tab-panel.active { margin-bottom: 0; }
+.flux-root #panel-tasks > .card > .section-header { display: none; }
+
+.flux-root .card,
+.flux-root .flux-body.dark .card {
+  padding: clamp(0.95rem, 3vw, 1.6rem);
+  border: 1px solid var(--gl-border);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--blog-background) 70%, transparent);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.flux-root #panel-tasks > .card,
+.flux-root .flux-body.dark #panel-tasks > .card {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.flux-root .section-title,
+.flux-root .flux-body.dark .section-title {
+  color: var(--text);
+  font-size: 1.12rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+
+.flux-root .section-icon,
+.flux-root .flux-body.dark .section-icon {
+  background: var(--accent-muted);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+.flux-root .board-section {
+  margin: 0 0 1rem;
+  padding: 0 0 0.9rem;
+  border: 0;
+  border-bottom: 1px solid var(--gl-border-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+
+.flux-root .board-bar-label,
+.flux-root .flux-body.dark .board-bar-label {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.flux-root .board-bar {
+  align-items: center;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.flux-root #board-chips { min-width: 0; }
+.flux-root .board-chip,
+.flux-root .flux-body.dark .board-chip {
+  min-height: 2.35rem;
+  padding-inline: 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.flux-root .board-chip:hover,
+.flux-root .flux-body.dark .board-chip:hover {
+  background: var(--gl-strong);
+}
+
+.flux-root .board-chip.active,
+.flux-root .flux-body.dark .board-chip.active {
+  background: var(--accent-muted);
+  border-color: var(--accent-muted);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+.flux-root #view-toggle {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.2rem;
+  border: 1px solid var(--gl-border-subtle);
+  border-radius: 0.65rem;
+  background: var(--gl-strong);
+}
+
+.flux-root .filter-btn,
+.flux-root .flux-body.dark .filter-btn {
+  min-height: 2.05rem;
+  padding: 0.36rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.48rem;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.flux-root .filter-btn.active,
+.flux-root .flux-body.dark .filter-btn.active {
+  color: var(--accent);
+  border-color: var(--accent-muted);
+  background: var(--accent-muted);
+  box-shadow: none;
+}
+
+.flux-root .blog-tools { margin-block: 0.8rem; }
+.flux-root :is(input, textarea, select, button) { font-family: inherit; }
+
+.flux-root :is(.hero-input, .search-input, .form-field, .cat-input, .note-input, .edit-input),
+.flux-root .flux-body.dark :is(.hero-input, .search-input, .form-field, .cat-input, .note-input, .edit-input) {
+  border-color: var(--gl-border);
+  background: color-mix(in srgb, var(--blog-background) 78%, var(--gl-strong));
+  color: var(--text);
+  box-shadow: none;
+}
+
+.flux-root :is(.hero-input, .search-input, .form-field, .cat-input, .note-input, .edit-input):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-muted);
+}
+
+.flux-root :is(.search-input, .io-btn, .focus-trigger) { min-height: 2.5rem; }
+
+.flux-root :is(.io-btn, .focus-trigger, .sort-select),
+.flux-root .flux-body.dark :is(.io-btn, .focus-trigger, .sort-select) {
+  border-color: var(--gl-border);
+  border-radius: 0.62rem;
+  background: var(--gl-strong);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.flux-root :is(.io-btn, .focus-trigger, .sort-select):hover,
+.flux-root .flux-body.dark :is(.io-btn, .focus-trigger, .sort-select):hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.flux-root .io-btn.danger, .flux-root .flux-body.dark .io-btn.danger { color: var(--danger); }
+
+.flux-root .btn-add,
+.flux-root .flux-body.dark .btn-add {
+  background: var(--accent);
+  color: var(--blog-background);
+  border-color: var(--accent);
+  border-radius: 0.65rem;
+  box-shadow: none;
+}
+
+.flux-root .btn-add:hover,
+.flux-root .flux-body.dark .btn-add:hover { background: var(--accent-hover); }
+
+.flux-root .todo-item, .flux-root .flux-body.dark .todo-item {
+  border-color: var(--gl-border-subtle);
+  border-radius: 0.68rem;
+  background: var(--gl-strong);
+  box-shadow: none;
+}
+
+.flux-root .todo-item:hover, .flux-root .flux-body.dark .todo-item:hover {
+  background: color-mix(in srgb, var(--text) 7%, var(--blog-background));
+  border-color: var(--gl-border);
+}
+
+.flux-root .todo-item .todo-text {
+  font-size: 0.98rem;
+  font-weight: 620;
+}
+
+.flux-root .todo-item .action-btn {
+  min-height: 2rem;
+  padding-inline: 0.5rem;
+  border-radius: 0.45rem;
+  font-size: 0.77rem;
+}
+
+.flux-root .todo-item .action-btn:hover { background: var(--accent-muted); }
+
+.flux-root .empty-state {
+  min-height: 10rem;
+  border: 1px dashed var(--gl-border);
+  border-radius: 0.7rem;
+  background: transparent;
+}
+
+.flux-root .empty-state > svg { opacity: 0.45; }
+.flux-root .flux-body a { color: var(--accent); text-underline-offset: 0.16em; }
+
+.flux-root.blog-embedded .tab-bar,
+.flux-root.blog-embedded .flux-body.dark .tab-bar {
+  position: static;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  padding: 0.35rem;
+  border: 1px solid var(--gl-border);
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--blog-background) 86%, transparent);
+  box-shadow: none;
+  transform: none;
+}
+
+.flux-root .tab-btn,
+.flux-root .flux-body.dark .tab-btn {
+  flex: 0 1 auto;
+  flex-direction: row;
+  gap: 0.4rem;
+  min-height: 2.35rem;
+  height: auto;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.52rem;
+  color: var(--muted);
+}
+
+.flux-root .tab-btn.active, .flux-root .flux-body.dark .tab-btn.active {
+  color: var(--accent);
+  background: var(--accent-muted);
+}
+
+.flux-root .tab-btn.active::after { display: none; }
+.flux-root .tab-btn svg { width: 1rem; height: 1rem; }
+.flux-root .tab-btn .tab-label { font-size: 0.82rem; }
+
+.flux-root :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 34rem) {
+  .flux-root .tab-btn, .flux-root .flux-body.dark .tab-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 0.32rem;
+  }
+  .flux-root .blog-tools .focus-trigger { padding-inline: 0.55rem; }
+  .flux-root .todo-item .action-btn { min-height: 2.4rem; }
+}

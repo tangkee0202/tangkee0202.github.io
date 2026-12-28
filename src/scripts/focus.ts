@@ -10,6 +10,7 @@ import {
   storageKey,
   toggleTimer,
   type FocusMode,
+  type FocusState,
   type FocusTask,
   type FocusTimerOptions,
 } from "@/utils/focus";
@@ -104,6 +105,8 @@ function connectWorkspace(root: HTMLElement) {
   let checkedReminder = "";
   let themeMode: FocusMode = "focus";
   let themeColors: Record<FocusMode, string>;
+  let settingsEdited = false;
+  let settingsBaseline: Pick<FocusState, "durations" | "sound" | "timerOptions">;
   const pendingTodoist = new Set<string>();
   let dotLayout = "";
   let displayedDay = "";
@@ -261,6 +264,12 @@ function connectWorkspace(root: HTMLElement) {
   }
 
   function renderSettings() {
+    settingsEdited = false;
+    settingsBaseline = {
+      durations: { ...state.durations },
+      sound: state.sound,
+      timerOptions: { ...state.timerOptions, breakColors: { ...state.timerOptions.breakColors } },
+    };
     for (const mode of focusModes) durationFields[mode].value = String(state.durations[mode]);
     sound.checked = state.sound;
     for (const name of optionFields) {
@@ -269,7 +278,7 @@ function connectWorkspace(root: HTMLElement) {
       if (field instanceof HTMLInputElement && field.type === "checkbox") field.checked = Boolean(value);
       else field.value = String(value);
     }
-    themeMode = state.timer.mode;
+    if (!settings.open) themeMode = state.timer.mode;
     themeColors = { focus: state.timerOptions.color, ...state.timerOptions.breakColors };
     renderThemeColors();
     todoistOpen.textContent = todoistAccount() ? "导入 Todoist 任务" : "连接 Todoist";
@@ -693,6 +702,7 @@ function connectWorkspace(root: HTMLElement) {
   }, listenerOptions);
 
   settingsForm.addEventListener("input", event => {
+    settingsEdited = true;
     const target = event.target;
     if (target instanceof HTMLInputElement && target.name === "color" && COLOR_THEMES.includes(target.value)) {
       themeColors[themeMode] = target.value;
@@ -719,25 +729,39 @@ function connectWorkspace(root: HTMLElement) {
     const durations = Object.fromEntries(focusModes.map(mode => [mode, durationFields[mode].valueAsNumber]));
     const enableSound = sound.checked;
     const options = readTimerOptions();
+    const baseline = settingsBaseline;
     if (input("webhookUrl").value.trim() && !options.webhookUrl) {
       input("webhookUrl").setCustomValidity("请输入有效的 HTTPS 地址。");
       input("webhookUrl").reportValidity();
       return;
     }
     const wantsNotifications = options.notifications;
-    options.notifications = wantsNotifications && await enableFocusNotifications();
+    const notificationChanged = wantsNotifications !== baseline.timerOptions.notifications;
+    if (notificationChanged) options.notifications = wantsNotifications && await enableFocusNotifications();
     if (lifetime.signal.aborted) return;
 
     syncBeforeChange();
-    for (const mode of focusModes) state.durations[mode] = durations[mode];
-    state.sound = enableSound;
-    state.timerOptions = options;
+    for (const mode of focusModes) {
+      if (durations[mode] !== baseline.durations[mode]) state.durations[mode] = durations[mode];
+    }
+    if (enableSound !== baseline.sound) state.sound = enableSound;
+    const changedOptions = Object.fromEntries(
+      [...optionFields, "color" as const].filter(key =>
+        key === "notifications" ? notificationChanged : options[key] !== baseline.timerOptions[key]
+      ).map(key => [key, options[key]])
+    );
+    state.timerOptions = { ...state.timerOptions, ...changedOptions };
+    for (const mode of ["shortBreak", "longBreak"] as const) {
+      if (options.breakColors[mode] !== baseline.timerOptions.breakColors[mode]) {
+        state.timerOptions.breakColors[mode] = options.breakColors[mode];
+      }
+    }
     if (state.timer.status === "ready") prepareTimer(state);
     save();
     renderSettings();
     settings.close();
     settingsOpen.focus();
-    message.textContent = wantsNotifications && !options.notifications
+    message.textContent = notificationChanged && wantsNotifications && !options.notifications
       ? "设置已保存。请在浏览器中授权本设备通知。"
       : "设置已保存。";
     renderTasks();
@@ -756,7 +780,7 @@ function connectWorkspace(root: HTMLElement) {
     settleTimer();
     renderTimer();
     renderTasks();
-    if (!settings.open) renderSettings();
+    if (!settings.open || !settingsEdited) renderSettings();
   }, listenerOptions);
   const returnToWorkspace = () => {
     updateTimer();
@@ -769,6 +793,7 @@ function connectWorkspace(root: HTMLElement) {
     if (!refreshSavedState()) return;
     renderTasks();
     renderTimer();
+    if (!settings.open || !settingsEdited) renderSettings();
   }, listenerOptions);
   document.addEventListener("visibilitychange", returnToWorkspace, listenerOptions);
   window.addEventListener("pageshow", returnToWorkspace, listenerOptions);

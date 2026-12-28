@@ -986,7 +986,7 @@
         return '<div class="template-item">' +
           '<div class="template-name">' + escHtml(tp.name) + '</div>' +
           '<div class="template-actions">' +
-            '<button class="template-btn" onclick="useTemplate(' + tp.id + ');closeTemplatePicker()">' + T.templateUse + '</button>' +
+            '<button class="template-btn" onclick="selectTemplateFromPicker(' + tp.id + ')">' + T.templateUse + '</button>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -1348,6 +1348,7 @@
     function setSort(s) {
       haptic('light');
       currentSort = s;
+      if (typeof fluxHost !== 'undefined') safeSetItem('sort', s);
       save(); render();
     }
     function toggleSortDropdown() {
@@ -1903,17 +1904,29 @@
     function switchTab(tab) {
       if (tab === 'help') tab = 'manage';
       const changed = activeTab !== tab;
+      const previousFocus = typeof fluxHost !== 'undefined' ? document.activeElement : null;
       if (changed) haptic('light');
       if (quickActionsOpen) closeQuickActions();
       activeTab = tab;
       document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
-      document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+      document.querySelectorAll('.tab-btn').forEach(function(b) {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       const panel = document.getElementById('panel-' + tab);
       const btn = document.querySelector('.tab-btn[data-tab="' + tab + '"]');
       if (panel) panel.classList.add('active');
-      if (btn) btn.classList.add('active');
+      if (btn) {
+        btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
+      }
       safeSetItem('activeTab', tab);
-      if (fluxBridge) {
+      if (typeof fluxHost !== 'undefined') {
+        if (changed) {
+          fluxHost.scrollToStart();
+          if (previousFocus && !previousFocus.getClientRects().length) btn?.focus({ preventScroll: true });
+        }
+      } else if (fluxBridge) {
         const frame = window.frameElement;
         if (changed && frame.getBoundingClientRect().top < 0) {
           frame.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -1994,7 +2007,7 @@
         toastTimer = setTimeout(() => { el.classList.remove('show'); undoSnapshot = null; }, 5000);
       } else if (actionLabel && actionCb) {
         window._toastActionCb = actionCb;
-        el.innerHTML = messageHtml + `<button class="toast-undo" onclick="if(window._toastActionCb){window._toastActionCb();window._toastActionCb=null;}">${escHtml(actionLabel)}</button>`;
+        el.innerHTML = messageHtml + `<button class="toast-undo" onclick="runToastAction()">${escHtml(actionLabel)}</button>`;
         el.classList.add('show');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => el.classList.remove('show'), duration || 2400);
@@ -2095,7 +2108,7 @@
           style="${c ? 'background:' + c + ';' : ''}"
           data-color="${c}"
           aria-label="${isNone ? label + ': –' : label + ': ' + c}"
-          onclick="(function(btn){ var wrap=btn.closest('.color-picker-row'); wrap.querySelectorAll('.color-swatch').forEach(function(s){s.classList.remove('active')}); btn.classList.add('active'); })(this)"
+          onclick="activateColorSwatch(this)"
           ></button>`;
       }).join('') + '</div>';
       el.querySelectorAll('.color-swatch').forEach(btn => {
@@ -2114,6 +2127,7 @@
     }
     function toggleTaskColors() {
       taskColorsEnabled = !taskColorsEnabled;
+      if (typeof fluxHost !== 'undefined') safeSetItem('taskColors', taskColorsEnabled ? '1' : '0');
       applySettingsToggles();
       renderColorPicker('new-color-picker', newTaskColor, function(c) { newTaskColor = c; });
       save(); render();
@@ -2441,8 +2455,8 @@
     function applyDark() {
       const root = document.documentElement;
       if (fluxBridge) {
-        const blogRoot = window.parent.document.documentElement;
-        const palette = window.parent.getComputedStyle(blogRoot);
+        const blogRoot = typeof fluxHost !== 'undefined' ? fluxHost.themeRoot : window.parent.document.documentElement;
+        const palette = blogRoot.ownerDocument.defaultView.getComputedStyle(blogRoot);
         for (const token of ['background', 'foreground', 'accent', 'muted', 'border']) {
           root.style.setProperty('--blog-' + token, palette.getPropertyValue('--' + token).trim());
         }
@@ -2456,6 +2470,7 @@
       applySettingsToggles();
     }
     window.addEventListener('message', function(event) {
+      if (typeof fluxHost !== 'undefined') return;
       if (fluxBridge && event.source === window.parent && event.origin === location.origin &&
           event.data?.type === 'blog-theme-changed') applyDark();
     });
@@ -3034,7 +3049,7 @@
       const T = t();
 
       document.getElementById('app-title').textContent = T.appTitle;
-      document.title = 'Flux';
+      if (typeof fluxHost === 'undefined') document.title = 'Flux';
       document.getElementById('app-claim').textContent = T.claim;
       renderBoardBar();
       document.getElementById('header-badges').innerHTML = T.headerBadges.map(b => `<span class="header-badge">${b}</span>`).join('');
@@ -3349,15 +3364,19 @@
 
     function toggleExportReminder() {
       exportReminderEnabled = !exportReminderEnabled;
+      if (typeof fluxHost !== 'undefined') safeSetItem('exportReminder', exportReminderEnabled ? '1' : '0');
       document.getElementById('export-reminder-toggle').checked = exportReminderEnabled;
       document.getElementById('export-reminder-interval-row').style.display = exportReminderEnabled ? '' : 'none';
       save(); haptic('light');
+      checkExportReminder();
     }
     function setExportReminderDays(days) {
       exportReminderDays = days;
+      if (typeof fluxHost !== 'undefined') safeSetItem('exportReminderDays', String(days));
       document.querySelectorAll('.export-interval-btn').forEach(b =>
         b.classList.toggle('active', parseInt(b.dataset.days) === days));
       save(); haptic('light');
+      checkExportReminder();
     }
 
     // ── Export Reminder ───────────────────────────────────────────────────────
@@ -3709,6 +3728,7 @@
     // ── Init ─────────────────────────────────────────────────────────────────
     async function bootstrapApp() {
       const indexedSnapshot = await hydrateStorageFromIndexedDb();
+      if (typeof fluxHost !== 'undefined' && fluxHost.signal.aborted) return;
       const loadResult = load(indexedSnapshot);
       if (indexedSnapshot) clearAppStateLocalMirror();
       if (!indexedSnapshot || (loadResult && loadResult.usedLegacyMigration)) {
@@ -3805,7 +3825,7 @@
           if (note || prio || due) setNewAdvancedOpen(true);
         }
         if (tab === 'help' && !addText) openHelpSection();
-        if (usedParams) window.history.replaceState({}, '', window.location.pathname);
+        if (usedParams) window.history.replaceState(window.history.state, '', window.location.pathname);
       })();
     }
     // Register as early as possible so browsers and PWA auditors detect the
@@ -3817,7 +3837,8 @@
     try { window.matchMedia('(display-mode: standalone)').addEventListener('change', syncMobileUiMode); } catch (e) {}
     try { window.matchMedia('(pointer: coarse)').addEventListener('change', syncMobileUiMode); } catch (e) {}
 
-    bootstrapApp().catch(function() {
+    const fluxBoot = bootstrapApp().catch(function() {
+      if (typeof fluxHost !== 'undefined' && fluxHost.signal.aborted) return;
       const loadResult = load();
       if (loadResult && loadResult.usedLegacyMigration) save();
       const starterContentChanged =
@@ -3838,3 +3859,25 @@
       checkDueNotifications();
       setInterval(minuteTick, 60000);
     });
+
+    function openImportFile() {
+      document.getElementById('import-file').click();
+    }
+
+    function selectTemplateFromPicker(id) {
+      useTemplate(id);
+      closeTemplatePicker();
+    }
+
+    function runToastAction() {
+      const action = window._toastActionCb;
+      window._toastActionCb = null;
+      if (action) action();
+    }
+
+    function activateColorSwatch(swatch) {
+      const row = swatch.closest('.color-picker-row');
+      if (!row) return;
+      row.querySelectorAll('.color-swatch.active').forEach(item => item.classList.remove('active'));
+      swatch.classList.add('active');
+    }

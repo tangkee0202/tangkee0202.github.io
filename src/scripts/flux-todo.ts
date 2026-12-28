@@ -1,9 +1,11 @@
+import { mountFluxWorkspace } from "./flux-native-runtime";
 import { selectFocusTask, finishElapsedTimer, storageKey, type FocusTask } from "@/utils/focus";
 import { openFocusStore } from "@/utils/focus-storage";
 import { announceFocusCompletion } from "@/utils/focus-alerts";
 import { setFocusTaskDone } from "@/utils/focus-tasks";
 import { legacyTaskPlan, restoreFluxDetails, type FocusPlanDetails } from "@/utils/focus-plan";
 import { updateTodoistCompletion } from "@/utils/todoist";
+import { fluxPreferencesMerged, isFluxPreferenceStorage } from "@/utils/focus-preferences";
 
 type FluxTask = {
   id: number;
@@ -265,100 +267,79 @@ function createFluxBridge() {
   return { loadBoards, saveBoards, openFocus, changeTodoistCompletion };
 }
 
-function fitFluxFrame(frame: HTMLIFrameElement, signal: AbortSignal) {
-  const viewport = window.visualViewport;
-  const header = document.getElementById("main-header");
-  let contentSize: ResizeObserver | undefined;
-  let pending: number | undefined;
-
-  function updateViewport() {
-    pending = undefined;
-    const root = frame.contentDocument?.documentElement;
-    if (!root) return;
-    const bounds = frame.getBoundingClientRect();
-    const viewportTop = viewport?.offsetTop ?? 0;
-    const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
-    const top = Math.max(0, viewportTop - bounds.top, (header?.getBoundingClientRect().bottom ?? 0) - bounds.top);
-    const bottom = Math.max(0, bounds.bottom - viewportBottom);
-    root.style.setProperty("--embed-top", `${Math.round(top)}px`);
-    root.style.setProperty("--embed-bottom", `${Math.round(bottom)}px`);
-    root.style.setProperty("--embed-visible-height", `${Math.max(0, Math.floor(bounds.height - top - bottom))}px`);
-  }
-
-  function scheduleViewport() {
-    pending ??= requestAnimationFrame(updateViewport);
-  }
-
-  frame.addEventListener("load", () => {
-    contentSize?.disconnect();
-    const app = frame.contentDocument?.querySelector<HTMLElement>(".app");
-    if (!app) return;
-
-    const expand = () => {
-      frame.style.setProperty("--workspace-height", `${app.offsetHeight}px`);
-      scheduleViewport();
-    };
-    contentSize = new ResizeObserver(expand);
-    contentSize.observe(app);
-    expand();
-  }, { signal });
-
-  const options = { signal, passive: true };
-  window.addEventListener("scroll", scheduleViewport, options);
-  window.addEventListener("resize", scheduleViewport, options);
-  viewport?.addEventListener("scroll", scheduleViewport, options);
-  viewport?.addEventListener("resize", scheduleViewport, options);
-
-  const theme = new MutationObserver(() => {
-    const workspace = frame.contentWindow;
-    workspace?.postMessage({ type: "blog-theme-changed" }, location.origin);
-  });
-  theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-
-  signal.addEventListener("abort", () => {
-    theme.disconnect();
-    contentSize?.disconnect();
-    if (pending !== undefined) cancelAnimationFrame(pending);
-  }, { once: true });
-}
-
 class BlogFluxWorkspace extends HTMLElement {
-  bridge?: ReturnType<typeof createFluxBridge>;
   private cleanup?: () => void;
 
   connectedCallback() {
     if (this.cleanup) return;
-    const frame = this.querySelector("iframe")!;
+    const template = this.querySelector<HTMLTemplateElement>("template[shadowrootmode]");
+    const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
+    if (template) {
+      root.append(template.content);
+      template.remove();
+    }
     const controller = new AbortController();
-    const options = { signal: controller.signal };
-    this.bridge = createFluxBridge();
-    fitFluxFrame(frame, controller.signal);
-    frame.src = "/flux-todo/workspace.html";
+    const { signal } = controller;
+    const options = { signal };
+    const runtime = mountFluxWorkspace(this, root, createFluxBridge(), signal);
+    let pendingRefresh = false;
+    let pendingPreferences = false;
 
-    const refresh = () => {
-      if (document.visibilityState === "visible") {
-        frame.contentWindow?.postMessage(
-          { type: "refresh-blog-tasks" },
-          location.origin
-        );
+    function refreshWhenReady() {
+      if (signal.aborted || document.visibilityState !== "visible") return;
+      const active = root.activeElement;
+      if (pendingPreferences && !active?.matches("input:not([type=checkbox]), textarea, select, [contenteditable]")) {
+        pendingPreferences = false;
+        runtime.applyPreferences();
       }
-    };
-    window.addEventListener(
-      "storage",
-      event => {
-        if (event.key === storageKey || event.key === null) refresh();
-      },
-      options
-    );
+      if (pendingRefresh && !active?.matches("input, textarea, select, [contenteditable]")) {
+        pendingRefresh = false;
+        runtime.reload();
+      }
+    }
+
+    function refresh() {
+      pendingRefresh = true;
+      void runtime.ready.then(refreshWhenReady);
+    }
+
+    function refreshPreferences() {
+      pendingPreferences = true;
+      void runtime.ready.then(refreshWhenReady);
+    }
+
+    window.addEventListener("storage", event => {
+      if (event.key === storageKey || event.key === null) refresh();
+      if (isFluxPreferenceStorage(event.key)) refreshPreferences();
+    }, options);
+    window.addEventListener(fluxPreferencesMerged, refreshPreferences, options);
     window.addEventListener("focus-cloud-merged", refresh, options);
     document.addEventListener("visibilitychange", refresh, options);
-    this.cleanup = () => controller.abort();
+    root.addEventListener("focusout", () => queueMicrotask(refreshWhenReady), options);
+
+    const theme = new MutationObserver(runtime.applyTheme);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+    this.querySelector("[data-new-workspace-task]")?.addEventListener("click", () => {
+      if (!this.hasAttribute("data-ready")) return;
+      root.querySelector<HTMLButtonElement>('[data-tab="new"]')?.click();
+      root.querySelector<HTMLInputElement>("#new-todo-input")?.focus();
+    }, options);
+
+    void runtime.ready.then(() => {
+      if (!signal.aborted) this.setAttribute("data-ready", "");
+    });
+
+    this.cleanup = () => {
+      controller.abort();
+      theme.disconnect();
+      this.removeAttribute("data-ready");
+    };
   }
 
   disconnectedCallback() {
     this.cleanup?.();
     this.cleanup = undefined;
-    this.bridge = undefined;
   }
 }
 

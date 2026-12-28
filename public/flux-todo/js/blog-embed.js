@@ -1,12 +1,20 @@
 // Tangkee Blog integration for Flux Todo (MIT, Copyright Martin Krebs).
-const fluxBridge = window.frameElement?.closest("blog-flux-workspace")?.bridge;
+const fluxBridge = typeof fluxHost !== "undefined"
+  ? fluxHost.bridge
+  : window.frameElement?.closest("blog-flux-workspace")?.bridge;
 const fluxNamespace = "tangkee:flux:";
+const blogPreferenceKeys = ["taskColors", "sort", "exportReminder", "exportReminderDays"];
 const fluxLocal = {
   getItem(key) {
     return window.localStorage.getItem(fluxNamespace + key);
   },
   setItem(key, value) {
-    window.localStorage.setItem(fluxNamespace + key, value);
+    const name = fluxNamespace + key;
+    const changed = window.localStorage.getItem(name) !== String(value);
+    window.localStorage.setItem(name, value);
+    if (typeof fluxHost !== "undefined" && changed && blogPreferenceKeys.includes(key)) {
+      window.dispatchEvent(new Event("focus-preferences-saved"));
+    }
   },
   removeItem(key) {
     window.localStorage.removeItem(fluxNamespace + key);
@@ -18,7 +26,18 @@ const fluxLocal = {
   },
 };
 
+function applyBlogPreferences() {
+  const settings = loadUiSettings();
+  taskColorsEnabled = settings.taskColors !== "0";
+  currentSort = settings.sort;
+  exportReminderEnabled = settings.exportReminder !== "0";
+  exportReminderDays = settings.exportReminderDays;
+  render();
+  checkExportReminder();
+}
+
 function reloadBlogTasks() {
+  if (typeof fluxHost !== "undefined" && fluxHost.signal.aborted) return;
   boards = fluxBridge.loadBoards(boards);
   activateBoard(boards.some(board => board.id === currentBoardId) ? currentBoardId : boards[0].id);
   render();
@@ -56,6 +75,7 @@ function setEmbeddedDueDate(preset) {
 }
 
 window.addEventListener("message", event => {
+  if (typeof fluxHost !== "undefined") return;
   if (!fluxBridge || event.source !== window.parent || event.origin !== location.origin ||
       event.data?.type !== "refresh-blog-tasks") return;
   if (typeof render !== "function" || document.activeElement?.matches("input, textarea, select")) return;

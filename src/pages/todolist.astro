@@ -1,9 +1,11 @@
 ---
+import Breadcrumb from "@/components/Breadcrumb.astro";
 import Footer from "@/components/Footer.astro";
 import FocusCloud from "@/components/FocusCloud.astro";
 import Header from "@/components/Header.astro";
 import { SITE } from "@/config";
 import Layout from "@/layouts/Layout.astro";
+import workspace from "virtual:tangkee-flux-layout";
 ---
 
 <Layout
@@ -11,24 +13,23 @@ import Layout from "@/layouts/Layout.astro";
   description="用看板和日历管理任务，并将任务带入专注。"
 >
   <Header />
+  <div class="app-layout mt-6 mb-2 flex flex-wrap items-center gap-3">
+    <Breadcrumb pageLabel="TodoList" class="min-w-0" />
+    <div class="ms-auto"><FocusCloud /></div>
+  </div>
   <main id="main-content" class="app-layout">
-    <div class="cloud-entry"><FocusCloud /></div>
     <blog-flux-workspace>
-      <iframe
-        title="TodoList 任务工作区"
-        referrerpolicy="no-referrer"
-        allow="clipboard-write"></iframe>
-      <noscript><p>请启用 JavaScript 以使用 TodoList。</p></noscript>
+      <div class="todolist-heading" slot="heading">
+        <h1>TodoList</h1>
+        <button type="button" class="new-task" data-new-workspace-task>
+          <span aria-hidden="true">＋</span> 新建任务
+        </button>
+      </div>
+      <template shadowrootmode="open">
+        <Fragment set:html={workspace} />
+      </template>
     </blog-flux-workspace>
-    <p class="flux-credit">
-      界面与任务管理源码来自
-      <a
-        href="https://github.com/krebs3r/flux-todo"
-        target="_blank"
-        rel="noopener noreferrer">Flux Todo</a
-      >
-      · <a href="/flux-todo/LICENSE.txt">MIT 许可</a>
-    </p>
+    <noscript><p>请启用 JavaScript 以使用 TodoList。</p></noscript>
   </main>
   <Footer />
 </Layout>
@@ -38,32 +39,44 @@ import Layout from "@/layouts/Layout.astro";
 </script>
 
 <style>
-  .cloud-entry { display: flex; justify-content: end; padding-top: 0.85rem; }
-
   blog-flux-workspace {
+    --flux-site-accent: var(--accent);
+    --flux-site-muted: var(--muted);
     display: block;
-    margin-top: clamp(0.85rem, 3vw, 2.2rem);
+    margin-top: 0.75rem;
+    scroll-margin-top: 5.5rem;
   }
 
-  iframe {
-    display: block;
-    width: 100%;
-    min-height: clamp(22rem, 65svh, 35rem);
-    height: var(--workspace-height, 0px);
-    border: 0;
-    scroll-margin-top: 5rem;
+  .todolist-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem;
+    margin-bottom: 1.1rem;
   }
 
-  .flux-credit {
-    margin-block: 0.7rem 1.8rem;
-    text-align: end;
-    color: color-mix(in srgb, var(--foreground) 75%, var(--background));
-    font-size: 0.82rem;
+  .todolist-heading h1 {
+    font-size: clamp(1.9rem, 5vw, 2.65rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.035em;
   }
 
-  .flux-credit a {
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
+  .new-task {
+    min-height: 2.6rem;
+    padding: 0.44rem 0.85rem;
+    border-radius: 0.65rem;
+    background: var(--accent);
+    color: var(--background);
+    font-weight: 650;
   }
 
+  .new-task:hover {
+    background: color-mix(in srgb, var(--accent) 85%, var(--foreground));
+  }
+
+  blog-flux-workspace:not([data-ready]) .new-task {
+    pointer-events: none;
+  }
 </style>

@@ -10,6 +10,7 @@ import {
   transformerNotationWordHighlight,
 } from "@shikijs/transformers";
 import { transformerFileName } from "./src/utils/transformers/fileName";
+import { fluxWorkspace } from "./src/utils/flux-workspace-plugin.mjs";
 import { SITE } from "./src/config";
 
 // https://astro.build/config
@@ -43,7 +44,7 @@ export default defineConfig({
     },
   },
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), fluxWorkspace()],
     optimizeDeps: {
       exclude: ["@resvg/resvg-js"],
     },

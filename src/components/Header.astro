@@ -13,8 +13,7 @@ import { SITE } from "@/config";
 const { pathname } = Astro.url;
 
 // Remove trailing slash from current pathname if exists
-const currentPath =
-  pathname.endsWith("/") && pathname !== "/" ? pathname.slice(0, -1) : pathname;
+const currentPath = pathname.replace(/\/$/, "") || "/about";
 
 const isActive = (path: string) => {
   const currentPathArray = currentPath.split("/").filter(p => p.trim());

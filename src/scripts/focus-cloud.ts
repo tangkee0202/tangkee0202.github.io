@@ -1,12 +1,17 @@
-import { createClient, type Session } from "@supabase/supabase-js";
+import { createClient, type RealtimeChannel, type Session } from "@supabase/supabase-js";
 import {
   captureCloudEntries, cloudChanges, reconcileCloud, type CloudEntry, type SyncReply,
 } from "@/utils/focus-cloud";
 import { openFocusStore } from "@/utils/focus-storage";
 import { storageKey } from "@/utils/focus";
 import { readFluxPlans, restoreFluxDetails } from "@/utils/focus-plan";
+import {
+  applyPreferences, capturePreferences, changedPreferences, focusPreferencesSaved,
+  fluxPreferencesMerged, isFluxPreferenceStorage, readPreferences,
+} from "@/utils/focus-preferences";
 
 const cacheKey = "tangkee:focus:cloud:v1";
+const preferencesCacheKey = "tangkee:focus:cloud-preferences:v1";
 const syncLock = "tangkee:focus:cloud-sync";
 const batchSize = 100;
 const endpoint: string | undefined = import.meta.env.PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, "");
@@ -67,6 +72,8 @@ function connectCloud(root: HTMLElement) {
   let scheduled = 0;
   let text = "";
   let connected = false;
+  let resync = false;
+  let channel: RealtimeChannel | undefined;
 
   function currentCache(saved = readCache()) {
     if (!saved || saved.endpoint !== endpoint || saved.owner !== owner) return null;
@@ -96,17 +103,38 @@ function connectCloud(root: HTMLElement) {
     status.textContent = !client
       ? "请先配置本站的 Supabase 项目。"
       : conflict ? "此浏览器的数据已绑定另一个账号或项目。请用原账号同步，避免把本地历史传给其他账号。"
-      : text || (!owner ? "用 GitHub 登录后，此浏览器的专注记录和计划会自动同步。"
-        : connected ? "专注记录和计划会自动同步。" : "正在开启自动同步…");
+      : text || (!owner ? "用 GitHub 登录后，专注记录、计划和设置会自动同步。"
+        : connected ? "专注记录、计划和设置会自动同步。" : "正在开启自动同步…");
+  }
+
+  function subscribeToChanges() {
+    if (!client) return;
+    if (channel) void client.removeChannel(channel);
+    channel = undefined;
+    if (!owner || hasBindingConflict()) return;
+    const filter = "owner_id=eq." + owner;
+    const refresh = () => planSync(150);
+    try {
+      channel = client.channel("workspace:" + crypto.randomUUID());
+      for (const table of ["focus_sync_entries", "focus_sync_preferences"]) {
+        channel.on("postgres_changes", { event: "INSERT", schema: "public", table, filter }, refresh);
+        channel.on("postgres_changes", { event: "UPDATE", schema: "public", table, filter }, refresh);
+      }
+      channel.subscribe(status => { if (status === "SUBSCRIBED") refresh(); });
+    } catch {
+      // Visibility, reconnect and periodic pulls also work without WebSocket access.
+    }
   }
 
   function applySession(session: Session | null) {
     const next = session?.user.id;
-    if (next !== owner) text = "";
+    const changed = next !== owner;
+    if (changed) text = "";
     owner = next;
     const profile = session?.user.user_metadata;
     displayName = owner ? String(profile?.user_name ?? profile?.preferred_username ?? session?.user.email ?? "GitHub") : "";
     store.refresh();
+    if (changed) subscribeToChanges();
     render();
     planSync(0);
   }
@@ -122,8 +150,47 @@ function connectCloud(root: HTMLElement) {
     }
   }
 
+  async function syncPreferences(account: string) {
+    if (!client) return "";
+    const binding = endpoint + "|" + account;
+    const cached = JSON.parse(localStorage.getItem(preferencesCacheKey) ?? "null");
+    const baseline = cached?.binding === binding ? readPreferences(cached.values) : null;
+    const sent = capturePreferences(store.state, localStorage);
+    const response = await client.rpc("focus_sync_settings", {
+      changes: baseline ? changedPreferences(sent, baseline) : {},
+      seed: baseline ? {} : sent,
+    }).abortSignal(lifetime.signal);
+    if (lifetime.signal.aborted || owner !== account) return "";
+    if (response.error) {
+      return response.error.code === "PGRST202" || response.error.code === "42883"
+        ? "设置同步需要安装 Supabase 更新。"
+        : "设置暂未同步，将自动重试。";
+    }
+    if (!response.data || typeof response.data !== "object" || Array.isArray(response.data)) {
+      return "设置暂未同步，将自动重试。";
+    }
+    store.refresh();
+    if (hasBindingConflict()) return "";
+    const concurrent = changedPreferences(capturePreferences(store.state, localStorage), sent);
+    const remote = readPreferences(response.data);
+    const { focusChanged, fluxChanged } = applyPreferences(store.state, localStorage, { ...remote, ...concurrent });
+    if (focusChanged && !store.save()) throw new Error("浏览器无法保存同步后的设置。");
+
+    const values = capturePreferences(store.state, localStorage);
+    for (const key of Object.keys(concurrent)) {
+      if (key in remote) values[key] = remote[key];
+      else delete values[key];
+    }
+    localStorage.setItem(preferencesCacheKey, JSON.stringify({ binding, values }));
+    if (focusChanged) window.dispatchEvent(new Event("focus-cloud-merged"));
+    if (fluxChanged) window.dispatchEvent(new Event(fluxPreferencesMerged));
+    if (Object.keys(concurrent).length) resync = true;
+    return "";
+  }
+
   async function sync() {
-    if (!client || !owner || waiting || turningOn || lifetime.signal.aborted) return;
+    if (!client || !owner || turningOn || lifetime.signal.aborted) return;
+    if (waiting) { resync = true; return; }
     store.refresh();
     if (hasBindingConflict()) { render(); return; }
     if (!navigator.onLine || !store.persistent) {
@@ -135,6 +202,7 @@ function connectCloud(root: HTMLElement) {
     let more = false;
     let imported = false;
     waiting = true;
+    resync = false;
     text = "正在同步…";
     render();
     try {
@@ -177,6 +245,10 @@ function connectCloud(root: HTMLElement) {
         text = more ? "正在分批同步…" : reply.conflicts
           ? "已同步。其他设备先保存的冲突条目保留了云端版本。"
           : "已同步 · " + new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+        if (!more) {
+          const settingsStatus = await syncPreferences(account).catch(() => "设置暂未同步，将自动重试。");
+          if (settingsStatus && owner === account) text += " " + settingsStatus;
+        }
       };
       if (navigator.locks) await navigator.locks.request(syncLock, { signal: lifetime.signal }, exchange);
       else await exchange();
@@ -186,7 +258,7 @@ function connectCloud(root: HTMLElement) {
       waiting = false;
       if (!lifetime.signal.aborted) {
         render();
-        if (imported && (more || (currentCache() && cloudChanges(captureCloudEntries(store.state), currentCache()!.entries).length))) {
+        if (resync || (imported && (more || (currentCache() && cloudChanges(captureCloudEntries(store.state), currentCache()!.entries).length)))) {
           planSync(more ? 0 : 450);
         }
       }
@@ -235,9 +307,10 @@ function connectCloud(root: HTMLElement) {
   }, options);
 
   window.addEventListener("focus-data-saved", () => planSync(), options);
+  window.addEventListener(focusPreferencesSaved, () => planSync(150), options);
   window.addEventListener("online", () => planSync(0), options);
   window.addEventListener("storage", event => {
-    if (event.key === storageKey) planSync();
+    if (event.key === storageKey || isFluxPreferenceStorage(event.key)) planSync();
     if (event.key === cacheKey) render();
   }, options);
   document.addEventListener("visibilitychange", () => {
@@ -255,6 +328,7 @@ function connectCloud(root: HTMLElement) {
   return () => {
     lifetime.abort();
     auth?.data.subscription.unsubscribe();
+    if (channel) void client?.removeChannel(channel);
     window.clearTimeout(scheduled);
     window.clearInterval(interval);
   };

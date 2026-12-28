@@ -1,3 +1,10 @@
 ---
-return Astro.redirect("/about/", 301);
+import AboutLayout from "@/layouts/AboutLayout.astro";
+import { compiledContent, frontmatter } from "./about.md";
+
+const about = await compiledContent();
 ---
+
+<AboutLayout frontmatter={{ title: frontmatter.title, description: frontmatter.description }}>
+  <Fragment set:html={about} />
+</AboutLayout>

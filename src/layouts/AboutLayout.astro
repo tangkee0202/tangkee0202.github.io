@@ -1,12 +1,11 @@
 ---
-import type { MarkdownLayoutProps } from "astro";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
 import Breadcrumb from "@/components/Breadcrumb.astro";
 import Layout from "./Layout.astro";
 import { SITE } from "@/config";
 
-type Props = MarkdownLayoutProps<{ title: string; description?: string }>;
+type Props = { frontmatter: { title: string; description?: string } };
 
 const { frontmatter } = Astro.props;
 ---
@@ -14,9 +13,10 @@ const { frontmatter } = Astro.props;
 <Layout
   title={`${frontmatter.title} | ${SITE.title}`}
   description={frontmatter.description}
+  canonicalURL={new URL("/about/", SITE.website).href}
 >
   <Header />
-  <Breadcrumb />
+  <Breadcrumb pageLabel="About" />
   <main id="main-content" class="app-layout">
     <!-- Hero with interactive aurora -->
     <div class="about-hero" data-about-hero>
