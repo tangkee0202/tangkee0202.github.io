@@ -364,7 +364,7 @@
       taskColorsEnabled = savedTaskColors !== null ? savedTaskColors === '1' : true;
       currentSort = uiSettings.sort;
       currentCategory = uiSettings.catFilter;
-      activeTab = uiSettings.activeTab;
+      activeTab = typeof fluxHost === 'undefined' ? uiSettings.activeTab : 'tasks';
       templates = Array.isArray(appState.templates) ? appState.templates : [];
       if (!Array.isArray(templates)) templates = [];
       templates = templates.map(function(tp, i) { return sanitizeTemplateItem(tp, i); }).filter(Boolean);

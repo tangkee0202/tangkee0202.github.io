@@ -64,6 +64,13 @@ function periodBounds(range: ReportRange, offset: number, now: Date, weekStartsO
   return { start, end };
 }
 
+export function getWeeklyFocusRounds(sessions: FocusSession[], now: Date, weekStartsOn: 0 | 1) {
+  const { start, end } = periodBounds("week", 0, now, weekStartsOn);
+  const startTime = start.getTime();
+  const endTime = end.getTime();
+  return sessions.filter(({ completedAt }) => completedAt >= startTime && completedAt < endTime).length;
+}
+
 export function getReportOffset(range: ReportRange, target: Date, now: Date, weekStartsOn: 0 | 1) {
   if (range === "year") return target.getFullYear() - now.getFullYear();
   if (range === "month") {

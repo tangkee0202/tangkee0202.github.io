@@ -30,7 +30,7 @@ import Layout from "@/layouts/Layout.astro";
 
           <section class="panel task-panel" aria-labelledby="focus-task-heading">
             <h2 id="focus-task-heading">待办清单</h2>
-            <p class="empty muted" data-empty>添加一项待办，就可以为它记录专注轮次。</p>
+            <p class="empty muted" data-empty>暂无未完成的任务。</p>
             <ul class="tasks" data-task-list></ul>
 
             <form class="task-form" data-task-form>
@@ -125,20 +125,7 @@ import Layout from "@/layouts/Layout.astro";
     margin: auto;
   }
 
-  .focus-stage[data-immersive] .task-panel {
-    --background: color-mix(in srgb, var(--clock-accent) 92%, var(--fullscreen-shade));
-    --foreground: var(--fullscreen-ink);
-    --accent: var(--fullscreen-ink);
-    --panel-border: color-mix(in srgb, var(--fullscreen-ink) 30%, transparent);
-    --panel-fill: color-mix(in srgb, var(--fullscreen-ink) 12%, transparent);
-    color: var(--foreground);
-    background: var(--background);
-  }
-
-  .focus-stage[data-immersive]:not([data-light-color]) .task-panel { color-scheme: dark; }
-  .focus-stage[data-immersive] .task-row[data-selected] {
-    background: color-mix(in srgb, var(--fullscreen-ink) 7%, transparent);
-  }
+  .focus-stage[data-immersive] .task-panel { display: none; }
   .focus-stage[data-immersive] :is(.integration-status, .storage-warning) { color: var(--fullscreen-ink); }
 
   .focus-heading {
@@ -220,7 +207,6 @@ import Layout from "@/layouts/Layout.astro";
     padding: 0.65rem;
   }
   .task-row[data-selected] { border-color: var(--accent); }
-  .task-row[data-completed] [data-task-title] { text-decoration: line-through; }
   .task-info { overflow-wrap: anywhere; }
   .task-count { font-size: 0.85rem; }
   .task-actions {

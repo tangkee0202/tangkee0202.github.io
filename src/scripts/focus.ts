@@ -14,7 +14,7 @@ import {
   type FocusTask,
   type FocusTimerOptions,
 } from "@/utils/focus";
-import { formatFocusDuration, localDayKey } from "@/utils/focus-report";
+import { formatFocusDuration, getWeeklyFocusRounds, localDayKey } from "@/utils/focus-report";
 import { COLOR_THEMES } from "@/vendor/aspeling-pomodoro/constants.js";
 import { renderDots, updateDots } from "@/vendor/aspeling-pomodoro/dots.js";
 import { openFocusStore } from "@/utils/focus-storage";
@@ -58,7 +58,7 @@ function connectWorkspace(root: HTMLElement) {
   const reset = get<HTMLButtonElement>("[data-timer-reset]");
   const modeButtons = root.querySelectorAll<HTMLButtonElement>("[data-mode]");
   const currentTask = get("[data-current-task]");
-  const total = get("[data-total]");
+  const weeklyTotal = get("[data-total]");
   const message = get("[data-timer-message]");
   const storageWarning = get("[data-storage-warning]");
   const taskList = get<HTMLUListElement>("[data-task-list]");
@@ -83,7 +83,7 @@ function connectWorkspace(root: HTMLElement) {
   const todoistOpen = get<HTMLButtonElement>("[data-todoist-open]");
   const optionFields = [
     "longBreakAfter", "dailyGoal", "autostartBreaks", "autostartFocus",
-    "notifications", "autoCheckTasks", "completedToBottom", "alarmTone",
+    "notifications", "autoCheckTasks", "alarmTone",
     "alarmVolume", "alarmRepeats", "ambient", "ambientVolume",
     "hourFormat", "darkWhenRunning", "reminderMode", "reminderMinutes",
     "weekStartsOn", "webhookUrl",
@@ -147,10 +147,12 @@ function connectWorkspace(root: HTMLElement) {
     save();
   }
 
-  function renderDaily(now = new Date()) {
-    const { dailyGoal, longBreakAfter } = state.timerOptions;
+  function renderRoundSummary(now = new Date()) {
+    const { dailyGoal, longBreakAfter, weekStartsOn } = state.timerOptions;
     const date = localDayKey(now);
     displayedDay = date;
+    const weeklyRounds = getWeeklyFocusRounds(state.history, now, weekStartsOn);
+    weeklyTotal.textContent = "本周完成 " + weeklyRounds + " 轮";
     const records = state.history.filter(session => localDayKey(new Date(session.completedAt)) === date);
     const layout = dailyGoal + "/" + longBreakAfter;
     if (layout !== dotLayout) {
@@ -192,13 +194,12 @@ function connectWorkspace(root: HTMLElement) {
     currentTask.textContent = task
       ? (timer.mode === "focus" && timer.status !== "ready" ? "本轮任务 · " : "专注任务 · ") + task.name
       : "尚未关联任务";
-    total.textContent = "累计完成 " + state.completedSessions + " 轮";
     clockStage.toggleAttribute("data-running-dark", timer.status === "running" && state.timerOptions.darkWhenRunning);
     renderAmbient();
     const color = timer.mode === "focus" ? state.timerOptions.color : state.timerOptions.breakColors[timer.mode];
     focusStage.style.setProperty("--clock-accent", color);
     focusStage.toggleAttribute("data-light-color", useDarkClockText(color));
-    renderDaily();
+    renderRoundSummary();
     toggle.textContent = { ready: "开始", running: "暂停", paused: "继续" }[timer.status];
     reset.disabled = timer.status === "ready";
     renderClock();
@@ -212,16 +213,12 @@ function connectWorkspace(root: HTMLElement) {
 
     const projects = new Map(state.projects.map(project => [project.id, project.name]));
     const focusTaskId = currentFocusTaskId(state);
-    const rows = [...state.tasks].sort((first, second) => {
-      if (state.timerOptions.completedToBottom && first.done !== second.done) {
-        return Number(first.done) - Number(second.done);
-      }
-      return compareFocusTaskDates(first, second);
-    }).map(task => {
+    const openTasks = state.tasks.filter(task => !task.done);
+    if (editingTaskId && !openTasks.some(task => task.id === editingTaskId)) clearEdit();
+    const rows = openTasks.sort(compareFocusTaskDates).map(task => {
       const row = taskTemplate.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
       row.dataset.taskId = task.id;
       const checkbox = row.querySelector<HTMLInputElement>("input")!;
-      checkbox.checked = task.done;
       checkbox.disabled = pendingTodoist.has(task.id);
       row.querySelector<HTMLElement>("[data-task-source]")!.hidden = !task.todoist;
       checkbox.setAttribute("aria-label", "完成任务 " + task.name);
@@ -238,11 +235,9 @@ function connectWorkspace(root: HTMLElement) {
       const select = row.querySelector<HTMLButtonElement>('[data-task-action="select"]')!;
       const selected = focusTaskId === task.id;
       select.setAttribute("aria-pressed", String(selected));
-      select.disabled = task.done;
       const activeRound = state.timer.mode === "focus" && state.timer.status !== "ready";
       select.textContent = selected ? (activeRound ? "本轮任务" : "已选") : "专注此项";
       row.toggleAttribute("data-selected", selected);
-      row.toggleAttribute("data-completed", task.done);
       row.querySelector('[data-task-action="edit"]')!.setAttribute("aria-label", "编辑 " + task.name);
       row.querySelector('[data-task-action="delete"]')!.setAttribute("aria-label", "删除 " + task.name);
       return row;
@@ -306,7 +301,7 @@ function connectWorkspace(root: HTMLElement) {
       autostartFocus: input("autostartFocus").checked,
       notifications: notifications.checked,
       autoCheckTasks: input("autoCheckTasks").checked,
-      completedToBottom: input("completedToBottom").checked,
+      completedToBottom: state.timerOptions.completedToBottom,
       alarmTone: select("alarmTone").value as FocusTimerOptions["alarmTone"],
       alarmVolume: input("alarmVolume").valueAsNumber,
       alarmRepeats: input("alarmRepeats").valueAsNumber,
@@ -394,7 +389,7 @@ function connectWorkspace(root: HTMLElement) {
   function updateTimer() {
     if (displayedDay !== localDayKey(new Date())) {
       if (refreshSavedState()) renderTasks();
-      renderDaily();
+      renderRoundSummary();
       refreshReport();
     }
     const now = Date.now();
@@ -424,7 +419,7 @@ function connectWorkspace(root: HTMLElement) {
 
   function findTask(control: HTMLElement): FocusTask | undefined {
     const id = control.closest<HTMLElement>("[data-task-id]")?.dataset.taskId;
-    return state.tasks.find(task => task.id === id);
+    return state.tasks.find(task => task.id === id && !task.done);
   }
 
   function renderFullscreen() {
@@ -642,12 +637,12 @@ function connectWorkspace(root: HTMLElement) {
 
   taskForm.addEventListener("submit", event => {
     event.preventDefault();
+    syncBeforeChange();
     const name = taskName.value.trim();
     if (!name) {
       taskName.focus();
       return;
     }
-    syncBeforeChange();
     const estimate = Number.isNaN(taskEstimate.valueAsNumber) ? null : taskEstimate.valueAsNumber;
     if (editingTaskId) {
       const task = state.tasks.find(item => item.id === editingTaskId);

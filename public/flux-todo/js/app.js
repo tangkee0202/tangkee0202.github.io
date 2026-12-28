@@ -1908,6 +1908,7 @@
       if (changed) haptic('light');
       if (quickActionsOpen) closeQuickActions();
       activeTab = tab;
+      if (changed && tab === 'history') renderArchive(t());
       document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
       document.querySelectorAll('.tab-btn').forEach(function(b) {
         b.classList.remove('active');
@@ -3269,6 +3270,13 @@
         list.innerHTML = html;
       }
 
+      if (activeTab === 'history') renderArchive(T);
+      renderPomo();
+      if (focusModeActive) renderFocusMode();
+      minuteSignature = computeMinuteSignature();
+    }
+
+    function renderArchive(T) {
       // Stats inline section
       const statsToggle = document.getElementById('stats-section-toggle');
       const statsCol = document.getElementById('stats-collapsible');
@@ -3341,9 +3349,6 @@
       } else {
         hUsage.innerHTML = '';
       }
-      renderPomo();
-      if (focusModeActive) renderFocusMode();
-      minuteSignature = computeMinuteSignature();
     }
 
     // ── iOS Install Banner ────────────────────────────────────────────────────
