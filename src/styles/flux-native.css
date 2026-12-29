@@ -221,6 +221,7 @@
 .flux-root.blog-embedded .tab-bar,
 .flux-root.blog-embedded .flux-body.dark .tab-bar {
   position: static;
+  z-index: auto;
   width: 100%;
   max-width: none;
   height: auto;
@@ -231,6 +232,8 @@
   border: 1px solid var(--gl-border);
   border-radius: 0.8rem;
   background: color-mix(in srgb, var(--blog-background) 86%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: none;
   transform: none;
 }
