@@ -130,6 +130,7 @@ const colorLabels = [
           <label for="focus-long-interval">长休息间隔（轮）</label>
           <input
             id="focus-long-interval"
+            aria-describedby="focus-long-interval-help"
             type="number"
             name="longBreakAfter"
             min="1"
@@ -138,6 +139,7 @@ const colorLabels = [
             required
           />
         </div>
+        <p id="focus-long-interval-help" class="settings-help">每个任务按当天完成的计时轮数计算。</p>
         <label class="settings-row"
           >自动开始休息 <input type="checkbox" name="autostartBreaks" /></label
         >
@@ -461,6 +463,7 @@ const colorLabels = [
 
   .goal-dots :global(.dot-group) {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.18rem;
   }
   .goal-dots :global(.dot) {

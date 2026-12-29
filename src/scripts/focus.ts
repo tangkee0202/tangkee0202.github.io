@@ -108,7 +108,7 @@ function connectWorkspace(root: HTMLElement) {
   let settingsEdited = false;
   let settingsBaseline: Pick<FocusState, "durations" | "sound" | "timerOptions">;
   const pendingTodoist = new Set<string>();
-  let dotLayout = "";
+  let renderedDailyGoal = 0;
   let displayedDay = "";
   let countdownTitle: string | undefined;
   const baseTitle = root.dataset.focusTitle ?? document.title;
@@ -148,16 +148,15 @@ function connectWorkspace(root: HTMLElement) {
   }
 
   function renderRoundSummary(now = new Date()) {
-    const { dailyGoal, longBreakAfter, weekStartsOn } = state.timerOptions;
+    const { dailyGoal, weekStartsOn } = state.timerOptions;
     const date = localDayKey(now);
     displayedDay = date;
     const weeklyRounds = getWeeklyFocusRounds(state.history, now, weekStartsOn);
     weeklyTotal.textContent = "本周完成 " + weeklyRounds + " 轮";
     const records = state.history.filter(session => localDayKey(new Date(session.completedAt)) === date);
-    const layout = dailyGoal + "/" + longBreakAfter;
-    if (layout !== dotLayout) {
-      renderDots(dailyDots, dailyGoal, longBreakAfter);
-      dotLayout = layout;
+    if (dailyGoal !== renderedDailyGoal) {
+      renderDots(dailyDots, dailyGoal, dailyGoal);
+      renderedDailyGoal = dailyGoal;
     }
     updateDots(dailyDots, records.length);
     dailySummary.textContent = "今日 " + records.length + " / " + dailyGoal + " 轮";

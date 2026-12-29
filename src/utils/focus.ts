@@ -13,6 +13,7 @@ export const modeLabels: Record<FocusMode, string> = {
 
 export const defaultDurations = { focus: 25, shortBreak: 5, longBreak: 15 };
 export const storageKey = "tangkee:focus:v1";
+const timerRunPrefix = "timer-";
 export const alarmTones = ["soft", "bell", "pulse"] as const;
 export const ambientSounds = ["none", "rain", "brown"] as const;
 
@@ -201,7 +202,7 @@ export function toggleTimer(state: FocusState, now = Date.now()) {
     return;
   }
 
-  timer.runId ??= crypto.randomUUID();
+  timer.runId ??= timerRunPrefix + crypto.randomUUID();
   if (timer.status === "ready") {
     timer.startedAt = now;
     if (timer.mode === "focus") {
@@ -226,6 +227,15 @@ export function finishElapsedTimer(state: FocusState, now = Date.now()) {
 
   if (timer.mode === "focus") {
     const task = state.tasks.find(task => task.id === timer.taskId);
+    const taskId = task?.id ?? null;
+    const dayStart = new Date(timer.endsAt).setHours(0, 0, 0, 0);
+    // Older task-linked records already identify timer rounds. New timer IDs
+    // also distinguish unassigned rounds from manually entered report records.
+    const previousRounds = state.history.filter(record =>
+      record.taskId === taskId &&
+      record.completedAt >= dayStart && record.completedAt <= timer.endsAt &&
+      (taskId !== null || record.id.startsWith(timerRunPrefix))
+    ).length;
     if (task) {
       task.sessions += 1;
       if (state.timerOptions.autoCheckTasks && !task.todoist && task.estimate !== null &&
@@ -236,17 +246,17 @@ export function finishElapsedTimer(state: FocusState, now = Date.now()) {
     state.completedSessions += 1;
     state.timerRounds += 1;
     state.history.push({
-      id: timer.runId ?? crypto.randomUUID(),
+      id: timer.runId ?? timerRunPrefix + crypto.randomUUID(),
       startedAt: timer.startedAt,
       completedAt: timer.endsAt,
       durationMs: timer.durationMs,
-      taskId: task?.id ?? null,
+      taskId,
       taskName: timer.taskName ?? task?.name ?? null,
       projectId: timer.projectId,
       projectName: timer.projectName,
     });
     const next =
-      state.timerRounds % state.timerOptions.longBreakAfter === 0
+      (previousRounds + 1) % state.timerOptions.longBreakAfter === 0
         ? "longBreak"
         : "shortBreak";
     prepareTimer(state, next);
